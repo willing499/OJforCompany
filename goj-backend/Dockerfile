@@ -7,8 +7,14 @@ RUN apk add --no-cache gcc musl-dev
 # 复制 go.mod 和 go.sum
 COPY go.mod go.sum ./
 
+# 【关键：插入这一行】设置国内 Go 代理
+RUN go env -w GOPROXY=https://goproxy.cn,direct
+
 # 下载依赖
 RUN go mod download
+
+# 安装 air 用于热更新
+RUN go install github.com/air-verse/air@v1.52.3
 
 # 复制源代码
 COPY . .

@@ -21,6 +21,7 @@ type Contest struct {
 	ParticipantCount int64          `json:"participantCount" gorm:"default:0"`
 	Problems         string         `json:"problems" gorm:"type:text"`     // 题目ID列表，用逗号分隔
 	PenaltyTime      int            `json:"penaltyTime" gorm:"default:20"` // 罚时（分钟）
+	Duration         int            `json:"duration" gorm:"default:0"`     // 考试时长限制（分钟），0代表不限制（以起止时间为准）
 }
 
 func (Contest) TableName() string {

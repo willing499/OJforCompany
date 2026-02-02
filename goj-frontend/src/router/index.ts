@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { useUserStore } from '@/stores/modules/user'
 import NotFoundView from '@/views/NotFoundView.vue'
@@ -143,8 +144,16 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/admin/contest/EditContest.vue'),
       },
       {
+        path: 'contest/permissions/:id',
+        component: () => import('@/views/admin/contest/ContestPermissions.vue'),
+      },
+      {
         path: 'users',
         component: () => import('@/views/admin/user/ManageUsers.vue'),
+      },
+      {
+        path: 'candidates',
+        component: () => import('@/views/admin/user/CandidateAdmin.vue'),
       },
       {
         path: 'roles',

@@ -2,15 +2,16 @@ package controllers
 
 import (
 	"encoding/json"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/manager"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/types"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
-	"log"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/manager"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/types"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"github.com/gin-gonic/gin"
 )
 
@@ -41,6 +42,49 @@ func CreateSubmission(c *gin.Context) {
 	// 获取用户ID
 	userID := c.GetUint("userID")
 	log.Printf("[Submission] User ID: %d", userID)
+
+	// 验证比赛权限 (Company Mode)
+	if req.ContestID != "" {
+		var contest models.Contest
+		if err := config.DB.First(&contest, "id = ?", req.ContestID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "比赛不存在"})
+			return
+		}
+
+		// 检查时间
+		now := time.Now()
+		if now.Before(contest.StartTime) {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "比赛尚未开始"})
+			return
+		}
+		if now.After(contest.EndTime) {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "比赛已结束"})
+			return
+		}
+
+		// 检查权限 (私有比赛)
+		if contest.Role != "public" {
+			var cu models.ContestUser
+			if err := config.DB.Where("contest_id = ? AND user_id = ?", req.ContestID, userID).First(&cu).Error; err != nil {
+				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权提交到此比赛"})
+				return
+			}
+			if cu.Status == "submitted" {
+				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "已交卷，无法提交"})
+				return
+			}
+			// 检查个人考试时长限制
+			// 如果设置了Duration，且用户已开始考试
+			if contest.Duration > 0 && cu.FirstLoginTime != nil {
+				deadline := cu.FirstLoginTime.Add(time.Duration(contest.Duration) * time.Minute)
+				// 容忍30秒网络延迟
+				if now.After(deadline.Add(30 * time.Second)) {
+					c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "考试时间已耗尽"})
+					return
+				}
+			}
+		}
+	}
 
 	// 检查题目是否存在
 	var problem models.Problem
@@ -209,6 +253,7 @@ func GetSubmissions(c *gin.Context) {
 		ProblemTitle string `json:"problemTitle"`
 		Username     string `json:"username"`
 		Avatar       string `json:"userAvatar"`
+		DisplayID    string `json:"displayId"` // 新增显示ID
 	}
 
 	if err := query.Order("submissions.created_at DESC").
@@ -220,6 +265,39 @@ func GetSubmissions(c *gin.Context) {
 			"data":    nil,
 		})
 		return
+	}
+
+	// 如果指定了 contestId，将 problemId 映射为 A, B, C...
+	if contestId != "" {
+		var contest models.Contest
+		if err := config.DB.Select("problems").First(&contest, "id = ?", contestId).Error; err == nil {
+			problemList := strings.Split(contest.Problems, ",")
+			problemMap := make(map[string]string)
+			for i, pid := range problemList {
+				// 生成 A, B, C ...
+				index := ""
+				if i < 26 {
+					index = string(rune('A' + i))
+				} else {
+					index = string(rune('A'+(i/26)-1)) + string(rune('A'+(i%26)))
+				}
+				problemMap[pid] = index
+			}
+
+			// 更新返回结果中的 DisplayID
+			for i := range submissions {
+				if idx, ok := problemMap[submissions[i].ProblemID]; ok {
+					submissions[i].DisplayID = idx
+				} else {
+					submissions[i].DisplayID = submissions[i].ProblemID
+				}
+			}
+		}
+	} else {
+		// 普通列表，DisplayID 就是 ProblemID
+		for i := range submissions {
+			submissions[i].DisplayID = submissions[i].ProblemID
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

@@ -1,17 +1,18 @@
 package routes
 
 import (
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/auth"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/controllers"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/handler"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/middleware"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/rank"
 	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/auth"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/controllers"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/handler"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/middleware"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/rank"
 
 	"github.com/gin-gonic/gin"
 )
@@ -94,6 +95,8 @@ func SetupRoutes(r *gin.Engine) {
 		// 比赛相关路由
 		protected.GET("/contests", controllers.GetContests)
 		protected.POST("/contests", middleware.AdminRequired(), controllers.CreateContest)
+		protected.POST("/contests/:id/enter", controllers.EnterContest)   // 新增：进入考试
+		protected.POST("/contests/:id/finish", controllers.FinishContest) // 新增：交卷
 		protected.GET("/contests/problems/:contestId", controllers.GetContestProblems)
 		protected.GET("/contests/problem/:contestId/:problemId", controllers.GetContestProblem)
 		protected.PUT("/contests/:id", middleware.AdminRequired(), controllers.UpdateContest)

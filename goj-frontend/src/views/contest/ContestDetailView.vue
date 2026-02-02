@@ -34,13 +34,32 @@
                 <span class="time-label">结束时间：</span>
                 <span class="time-value">{{ new Date(contest.endTime).toLocaleString() }}</span>
               </div>
+             <div class="time-item" v-if="remainingTime > 0">
+                <span class="time-label">倒计时：</span>
+                <span class="time-value" style="color: #e6a23c; font-weight: bold; font-family: monospace; font-size: 1.2em;">
+                   {{ formatTime(remainingTime) }}
+                </span>
+              </div>
+              <div class="time-item" v-if="contest.userStatus === 'submitted'">
+                <span class="time-label">状态：</span>
+                <span class="time-value" style="color: #67c23a; font-weight: bold;">已交卷</span>
+              </div>
+               <!-- 交卷按钮 -->
+               <div class="finish-btn-wrapper" v-if="contest.role !== 'public' && contest.status === 'running' && contest.userStatus !== 'submitted' && !needsToEnter">
+                  <el-button type="danger" @click="handleFinishContest">结束考试 / 交卷</el-button>
+               </div>
             </div>
           </div>
         </div>
 
         <div class="problems-section">
           <h2>比赛题目</h2>
-          <div class="problems-list">
+          <div v-if="needsToEnter" class="enter-exam-box" style="text-align: center; padding: 40px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-top: 10px;">
+            <h3 style="margin-bottom: 10px;">需要开始考试</h3>
+            <p style="margin-bottom: 20px; color: #ccc;">本场考试为限时考试 ({{ contest.duration }} 分钟)。<br>点击下方按钮开始答题，计时开始后无法暂停。</p>
+            <el-button type="primary" size="large" @click="enterContest" :loading="entering">立即开始考试</el-button>
+          </div>
+          <div v-else class="problems-list">
             <table class="problems-table">
               <thead>
                 <tr>
@@ -102,6 +121,12 @@ interface Contest {
   status: string
   participantCount: number
   problems: string
+  role: string
+  duration: number
+  // 用户特定字段
+  userStartTime?: string
+  userEndTime?: string
+  userStatus?: string
 }
 
 interface Problem {
@@ -126,10 +151,16 @@ const contest = ref<Contest>({
   status: '',
   participantCount: 0,
   problems: '',
+  role: 'public',
+  duration: 0
 })
 
 const problems = ref<Problem[]>([])
 const loading = ref(false)
+const needsToEnter = ref(false)
+const entering = ref(false)
+const remainingTime = ref(0)
+const timer = ref<any>(null)
 
 const renderedDescription = computed(() => {
   try {
@@ -141,9 +172,82 @@ const renderedDescription = computed(() => {
 })
 
 const canAccessProblem = computed(() => {
+  // 如果是私有比赛且状态是 ended，检查是否是个人时间结束
+  if (!userStore.userInfo) return false
+  
+  if (contest.value.role !== 'public') {
+    if (contest.value.userStatus === 'submitted') return false
+    // 如果 contest.status 是 'ended'，说明个人时间也到了或者全局结束了
+    if (contest.value.status === 'ended') return false
+  }
+  
   const status = getContestStatus(contest.value.startTime, contest.value.endTime)
   return status === 'running' || status === 'ended'
 })
+
+const formatTime = (seconds: number) => {
+  if(seconds <= 0) return '00:00:00'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+}
+
+const startCountdown = () => {
+  if (timer.value) clearInterval(timer.value)
+  
+  const update = () => {
+    const now = new Date().getTime()
+    let end = new Date(contest.value.endTime).getTime()
+    
+    // 如果有个人的结束时间（hiring mode），使用个人结束时间
+    if (contest.value.userEndTime) {
+      end = new Date(contest.value.userEndTime).getTime()
+    }
+    
+    // 如果是普通模式且没有duration，就是全局结束时间
+    
+    const diff = Math.max(0, Math.floor((end - now) / 1000))
+    remainingTime.value = diff
+    
+    if (diff <= 0) {
+      clearInterval(timer.value)
+      // 如果不是交卷状态，可以自动刷新一下状态
+      if (contest.value.userStatus !== 'submitted' && contest.value.status === 'running') {
+        contest.value.status = 'ended'
+      }
+    }
+  }
+  
+  update()
+  timer.value = setInterval(update, 1000)
+}
+
+const handleFinishContest = async () => {
+  try {
+    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题。', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定交卷',
+      cancelButtonText: '取消'
+    })
+    
+    const response = await fetch(`/api/contests/${contestId}/finish`, {
+      method: 'POST',
+      headers: {
+         Authorization: `Bearer ${userStore.token}`,
+      }
+    })
+    const data = await response.json()
+    if (data.code === 200) {
+      ElMessage.success('交卷成功')
+      fetchContestDetail()
+    } else {
+      ElMessage.error(data.message || '交卷失败')
+    }
+  } catch (err) {
+    // cancelled
+  }
+}
 
 // 修改函数签名，使用 Contest 接口
 const getStatusText = (contest: Contest) => {
@@ -191,6 +295,28 @@ const fetchContestDetail = async () => {
     const data = await response.json()
     if (data.code === 200) {
       contest.value = data.data
+      
+      // 更新状态和倒计时
+      if (contest.value.role !== 'public' && contest.value.duration > 0) {
+        // 如果是私有限时比赛
+        if (contest.value.userStatus === 'submitted') {
+          // 已交卷
+          needsToEnter.value = false
+        } else if (contest.value.userStartTime) {
+          // 正在进行中
+          startCountdown()
+          needsToEnter.value = false
+        } else {
+             // 还没开始
+             if (contest.value.status === 'running') {
+                 needsToEnter.value = true
+             }
+        }
+      } else {
+        // 公开比赛或者普通私有比赛，直接使用全局倒计时
+        startCountdown()
+      }
+      
       // 获取题目详情
       await fetchProblems()
     } else {
@@ -214,18 +340,51 @@ const fetchProblems = async () => {
       },
     })
 
+    const data = await response.json()
+
     if (!response.ok) {
-      throw new Error('获取题目列表失败')
+      if (response.status === 403 && (data.message && data.message.includes('进入考试'))) {
+        needsToEnter.value = true
+        return
+      }
+      throw new Error(data.message || '获取题目列表失败')
     }
 
-    const data = await response.json()
     if (data.code === 200) {
       problems.value = data.data.problems
     } else {
       throw new Error(data.message)
     }
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '获取题目列表失败')
+    if (!needsToEnter.value) {
+      ElMessage.error(error instanceof Error ? error.message : '获取题目列表失败')
+    }
+  }
+}
+
+const enterContest = async () => {
+  entering.value = true
+  try {
+    const response = await fetch(`/api/contests/${contestId}/enter`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+      },
+    })
+    const data = await response.json()
+    
+    if (response.ok) {
+      ElMessage.success('开始考试！计时已开始')
+      needsToEnter.value = false
+      // 重新获取比赛详情以更新倒计时信息 (userEndTime)
+      fetchContestDetail()
+    } else {
+      ElMessage.error(data.message || '进入失败')
+    }
+  } catch (error) {
+    ElMessage.error('网络错误')
+  } finally {
+    entering.value = false
   }
 }
 

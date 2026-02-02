@@ -4,8 +4,6 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"log"
 	"net/http"
 	"os"
@@ -13,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -1058,6 +1059,27 @@ func GetContestProblem(c *gin.Context) {
 		return
 	}
 
+	// 权限检查 (Company Mode)
+	role := c.GetString("role")
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
+	if contest.Role != "public" && role != "admin" {
+		if userID == 0 {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "请登录后访问"})
+			return
+		}
+		var cu models.ContestUser
+		if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "未获得此考试授权"})
+			return
+		}
+		if contest.Duration > 0 && cu.FirstLoginTime == nil {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "请先点击'进入考试'开始计时"})
+			return
+		}
+	}
+
 	// 检查比赛状态
 	now := time.Now()
 	if now.Before(contest.StartTime) {
@@ -1100,7 +1122,7 @@ func GetContestProblem(c *gin.Context) {
 	}
 
 	// 获取用户ID（如果已登录）
-	var userID uint
+
 	if id, exists := c.Get("userID"); exists {
 		userID = id.(uint)
 	}
@@ -1198,6 +1220,25 @@ func GetContestProblems(c *gin.Context) {
 			"data":    nil,
 		})
 		return
+	}
+
+	// 权限检查 (Company Mode)
+	role := c.GetString("role")
+	if contest.Role != "public" && role != "admin" {
+		if userID == 0 {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "请登录后访问"})
+			return
+		}
+		var cu models.ContestUser
+		if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "未获得此考试授权"})
+			return
+		}
+		// 如果是限时考试，必须先进入(EnterContest)
+		if contest.Duration > 0 && cu.FirstLoginTime == nil {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "请先点击'进入考试'开始计时"})
+			return
+		}
 	}
 
 	// 获取所有题目

@@ -2,11 +2,12 @@ package controllers
 
 import (
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,6 +28,7 @@ type AddContestRequest struct {
 	EndTime     string   `json:"endTime" binding:"required"`
 	Role        string   `json:"role" binding:"required"`
 	Problems    []string `json:"problems" binding:"required"`
+	Duration    int      `json:"duration"` // 新增时长参数
 }
 
 // GetContests 获取比赛列表
@@ -39,15 +41,25 @@ func GetContests(c *gin.Context) {
 
 	// 检查权限并添加调试信息
 	role := c.GetString("role")
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
 	if role == "" {
 		role = "user"
 	}
 
 	query := config.DB.Model(&models.Contest{})
 
-	// 非管理员只能看到公开比赛
+	// 非管理员只能看到公开比赛 或 被授权的比赛
 	if role != "admin" {
-		query = query.Where("role = ?", "public")
+		if userID > 0 {
+			// 登录用户：公开比赛 OR (私有比赛 AND 已授权)
+			// 注意：ContestUser.ContestID 是 string, Contest.ID 是 string
+			query = query.Where("role = ? OR id IN (SELECT contest_id FROM contest_users WHERE user_id = ?)", "public", userID)
+		} else {
+			// 未登录用户：只能看公开
+			query = query.Where("role = ?", "public")
+		}
 	}
 
 	// 搜索条件
@@ -201,6 +213,7 @@ func CreateContest(c *gin.Context) {
 		EndTime:     endTime,
 		Role:        req.Role,
 		Problems:    strings.Join(req.Problems, ","),
+		Duration:    req.Duration, // Set duration
 	}
 
 	if err := tx.Create(&contest).Error; err != nil {
@@ -280,6 +293,7 @@ func UpdateContest(c *gin.Context) {
 		EndTime:     endTime,
 		Role:        req.Role,
 		Problems:    strings.Join(req.Problems, ","),
+		Duration:    req.Duration, // Update duration
 	}
 
 	if err := config.DB.Model(&models.Contest{}).Where("id = ?", contestID).Updates(&contest).Error; err != nil {
@@ -295,6 +309,108 @@ func UpdateContest(c *gin.Context) {
 		"code":    200,
 		"message": "更新成功",
 		"data":    nil,
+	})
+}
+
+// FinishContest 结束考试（交卷）
+func FinishContest(c *gin.Context) {
+	contestID := c.Param("id")
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
+	// 1. 检查比赛是否存在
+	var contest models.Contest
+	if err := config.DB.First(&contest, "id = ?", contestID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "比赛不存在"})
+		return
+	}
+
+	// 2. 检查权限 (必须是私有比赛)
+	if contest.Role == "public" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "公开比赛无需交卷"})
+		return
+	}
+
+	// 3. 检查 ContestUser 记录
+	var cu models.ContestUser
+	if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "未获得此考试授权"})
+		return
+	}
+
+	// 4. 如果已经交卷
+	if cu.Status == "submitted" {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "已交卷"})
+		return
+	}
+
+	// 5. 更新状态为 submitted
+	if err := config.DB.Model(&cu).Update("status", "submitted").Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "交卷失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "交卷成功"})
+}
+
+// EnterContest 候选人进入考试
+func EnterContest(c *gin.Context) {
+	contestID := c.Param("id")
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
+	// 1. 检查比赛是否存在
+	var contest models.Contest
+	if err := config.DB.First(&contest, "id = ?", contestID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "比赛不存在"})
+		return
+	}
+
+	// 2. 如果是公开比赛，直接允许
+	if contest.Role == "public" {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "进入成功"})
+		return
+	}
+
+	// 3. 私有比赛检查授权
+	var cu models.ContestUser
+	if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "未获得此考试授权"})
+		return
+	}
+
+	// 4. 检查状态
+	if cu.Status == "submitted" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "考试已交卷，无法再次进入"})
+		return
+	}
+
+	// 5. 更新状态 (allowed -> running)
+	now := time.Now()
+	updates := map[string]interface{}{}
+
+	if cu.Status == "allowed" {
+		updates["status"] = "running"
+	}
+	if cu.FirstLoginTime == nil {
+		updates["first_login_time"] = now
+	}
+
+	if len(updates) > 0 {
+		config.DB.Model(&cu).Updates(updates)
+		// 如果刚刚更新了 first_login_time，更新本地变量用于返回
+		if flt, ok := updates["first_login_time"].(time.Time); ok {
+			cu.FirstLoginTime = &flt
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "进入成功",
+		"data": gin.H{
+			"status":           "running",
+			"first_login_time": cu.FirstLoginTime,
+		},
 	})
 }
 
@@ -330,6 +446,17 @@ func DeleteContest(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
 			"message": "删除参与者记录失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	// 删除考试授权记录 (Company Mode)
+	if err := tx.Delete(&models.ContestUser{}, "contest_id = ?", contestID).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "删除考试授权记录失败",
 			"data":    nil,
 		})
 		return

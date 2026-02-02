@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # 安装依赖
-RUN npm install
+RUN npm install --legacy-peer-deps
 
 # 复制源代码和环境配置
 COPY . .
@@ -16,7 +16,8 @@ RUN echo "VITE_BASE_URL=/" > .env.production && \
     echo "VITE_API_URL=/api" >> .env.production
 
 # 构建应用
-RUN npm run build
+ENV NODE_OPTIONS=--max-old-space-size=4096
+RUN npm run build --verbose
 
 # 生产环境
 FROM nginx:alpine

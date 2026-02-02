@@ -2,8 +2,9 @@ package config
 
 import (
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"log"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 )
 
 func AutoMigrate() error {
@@ -22,6 +23,7 @@ func AutoMigrate() error {
 		&models.DiscussionStar{},
 		&models.RatingHistory{},
 		&models.WebsiteSetting{},
+		&models.ContestUser{},
 	); err != nil {
 		log.Printf("Failed to migrate database: %v", err)
 		return err

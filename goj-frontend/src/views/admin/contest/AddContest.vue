@@ -21,6 +21,11 @@
               <el-option value="private" label="私有" />
             </el-select>
           </div>
+          <div class="form-group" style="width: 200px">
+            <el-input v-model.number="formData.duration" placeholder="作答时长(分钟)">
+              <template #append>分钟</template>
+            </el-input>
+          </div>
         </div>
 
         <div class="form-row">
@@ -135,6 +140,7 @@ const formData = ref({
   endTime: '',
   role: 'public',
   problems: [] as string[],
+  duration: 0,
 })
 
 // 可用题目列表（这里需要从后端获取）

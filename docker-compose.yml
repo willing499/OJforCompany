@@ -115,8 +115,10 @@ services:
       # 端口映射：宿主机 3000 -> 容器 3000
       - "3000:3000"
     volumes:
-      # 挂载自定义数据卷（例如用于存储上传文件、配置文件等），使用相对路径
-      - ./goj-backend/data:/app/data
+      # 挂载源码以支持热更新
+      - ./goj-backend:/app
+    # 使用 air 启动以支持代码热更新
+    command: air -c .air.toml
     # 依赖服务：确保 goj-mysql 和 goj-redis 启动后，再启动 goj-backend
     depends_on:
       - goj-mysql
@@ -129,14 +131,21 @@ services:
   # 5. 前端 Web 服务 (goj-frontend)
   # ======================================
   goj-frontend:
-    # 从本地路径 ./goj-frontend 查找 Dockerfile 并构建镜像
-    build: ./goj-frontend
+    build:
+      context: ./goj-frontend
+      target: builder
     container_name: goj-frontend
     restart: always
+    volumes:
+      - ./goj-frontend:/app
+      - /app/node_modules
+    # 开发模式启动，支持代码热更新
+    command: npm run dev
     ports:
-      # 端口映射：宿主机 80 端口（标准 HTTP）-> 容器 80 端口
+      # 端口映射：宿主机 80 端口 -> 容器 80 端口
       - "80:80"
-    # 依赖服务：确保 goj-backend 启动后，再启动 goj-frontend
+    environment:
+      - WATCHPACK_POLLING=true
     depends_on:
       - goj-backend
     networks:

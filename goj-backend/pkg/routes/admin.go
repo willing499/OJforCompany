@@ -2,6 +2,7 @@ package routes
 
 import (
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/controllers"
+	admin_controllers "github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/controllers/admin"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -38,6 +39,17 @@ func SetupAdminRoutes(router *gin.Engine) {
 		admin.PUT("/users/:id/role", controllers.SetUserRole)
 		admin.DELETE("/users/:id", controllers.DeleteUser)
 		admin.POST("/users/batch-create", controllers.BatchCreateUsers)
+
+		// 候选人管理 (Exclusive for Company Mode)
+		admin.POST("/candidates", admin_controllers.AddCandidate)
+		admin.GET("/candidates", admin_controllers.GetCandidates)
+		admin.PUT("/candidates/:id", admin_controllers.UpdateCandidate)
+		admin.DELETE("/candidates/:id", admin_controllers.DeleteCandidate)
+
+		// 考试权限管理 (Exclusive for Company Mode)
+		admin.POST("/exam-permissions", admin_controllers.GrantExamPermission)
+		admin.DELETE("/exam-permissions", admin_controllers.RevokeExamPermission)
+		admin.GET("/contest/:contestId/candidates", admin_controllers.GetExamCandidatesList)
 
 		// 比赛管理
 		admin.POST("/contest/:id/update-rating", controllers.UpdateContestRating)

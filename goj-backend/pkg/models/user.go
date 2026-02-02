@@ -1,27 +1,30 @@
 package models
 
 import (
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/types"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/types"
 
 	"gorm.io/gorm"
 )
 
 type User struct {
-	ID               uint `gorm:"primarykey"`
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	DeletedAt        gorm.DeletedAt `gorm:"index"`
-	Username         string         `gorm:"size:50;not null"`
-	Email            string         `gorm:"size:100;not null;unique"`
-	PasswordHash     string         `gorm:"size:255;not null"`
-	Avatar           string         `gorm:"size:255"`
-	Bio              string         `gorm:"type:text"`
-	Role             string         `gorm:"size:20;default:user"`
-	Submissions      int64          `gorm:"default:0"`
-	AcceptedProblems int64          `gorm:"default:0"`
-	Rating           int64          `gorm:"default:1500"`
-	AcceptedCount    uint           `gorm:"default:0" json:"acceptedCount"`
+	ID           uint `gorm:"primarykey"`
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    gorm.DeletedAt `gorm:"index"`
+	Username     string         `gorm:"size:50;not null"`
+	Email        string         `gorm:"size:100;not null;unique"`
+	PasswordHash string         `gorm:"size:255;not null"`
+
+	// 以下弃用
+	Avatar           string `gorm:"size:255"`             // 用户头像URL
+	Bio              string `gorm:"type:text"`            // 用户个人简介
+	Role             string `gorm:"size:20;default:user"` // 用户角色，如"user", "admin"
+	Submissions      int64  `gorm:"default:0"`
+	AcceptedProblems int64  `gorm:"default:0"`
+	Rating           int64  `gorm:"default:1500"`
+	AcceptedCount    uint   `gorm:"default:0" json:"acceptedCount"`
 }
 
 func (User) TableName() string {

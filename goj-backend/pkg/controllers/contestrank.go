@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"math"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 
 	"os"
 
@@ -26,7 +27,7 @@ type ContestRankData struct {
 	UserID     uint              `json:"userId"`
 	Username   string            `json:"username"`
 	Avatar     string            `json:"avatar"`
-	Bio        string            `json:"bio"`      // 添加 Bio 字段
+	Bio        string            `json:"bio"`        // 添加 Bio 字段
 	Problems   map[string]string `json:"problems"`   // 题目状态 map[problemId]status
 	Scores     map[string]int    `json:"scores"`     // IOI模式得分 map[problemId]score
 	Attempts   map[string]int    `json:"attempts"`   // 尝试次数 map[problemId]attempts
@@ -71,24 +72,75 @@ func GetContestRank(c *gin.Context) {
 	contestID := c.Param("id")
 	rankType := c.DefaultQuery("type", "acm")
 
+	// 1. 获取比赛信息 (Moved up for permission check)
+	var contest models.Contest
+	if err := config.DB.First(&contest, "id = ?", contestID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "比赛不存在"})
+		return
+	}
+
 	// 构造缓存键
 	cacheKey := fmt.Sprintf(ContestRankCacheKey, contestID, rankType)
 
+	// 定义过滤函数
+	filterResponse := func(data interface{}) interface{} {
+		// Admin sees all, Public sees all (unless we want to hide public ranks too? Assuming public is open)
+		role := c.GetString("role")
+		if role == "admin" || contest.Role == "public" {
+			return data
+		}
+
+		// Hiring Candidate sees ONLY self
+		userIDVal, _ := c.Get("userID")
+		userID, _ := userIDVal.(uint)
+
+		// Handle map[string]interface{} (from JSON cache)
+		if asMap, ok := data.(map[string]interface{}); ok {
+			if ranks, ok := asMap["ranks"].([]interface{}); ok {
+				var myRank []interface{}
+				for _, r := range ranks {
+					if rMap, ok := r.(map[string]interface{}); ok {
+						// JSON numbers are float64
+						if uid, ok := rMap["userId"].(float64); ok && uint(uid) == userID {
+							myRank = append(myRank, r)
+							break
+						}
+					}
+				}
+				asMap["ranks"] = myRank // Modify map
+				return asMap
+			}
+		}
+
+		// Handle gin.H with concrete structs (fresh data)
+		if asGin, ok := data.(gin.H); ok {
+			if ranks, ok := asGin["ranks"].([]*ContestRankData); ok {
+				var myRank []*ContestRankData
+				for _, r := range ranks {
+					if r.UserID == userID {
+						myRank = append(myRank, r)
+						break
+					}
+				}
+				asGin["ranks"] = myRank
+				return asGin
+			}
+		}
+
+		return data
+	}
+
 	// 尝试从缓存获取数据
 	if cachedData, err := config.RDB.Get(c, cacheKey).Result(); err == nil {
-		var rankData gin.H
+		var rankData map[string]interface{}
 		if err := json.Unmarshal([]byte(cachedData), &rankData); err == nil {
-			c.JSON(http.StatusOK, gin.H{"code": 200, "data": rankData})
+			c.JSON(http.StatusOK, gin.H{"code": 200, "data": filterResponse(rankData)})
 			return
 		}
 	}
 
 	// 如果缓存不存在或已过期，则重新计算排名
-	var contest models.Contest
-	if err := config.DB.First(&contest, contestID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "比赛不存在"})
-		return
-	}
+	// Notice: Contest already fetched above.
 
 	// 获取比赛的提交ID列表
 	var contestStatus struct {
@@ -102,16 +154,17 @@ func GetContestRank(c *gin.Context) {
 			"problems":  strings.Split(contest.Problems, ","),
 			"ranks":     []*ContestRankData{},
 			"penalty":   contest.PenaltyTime,
+			"status":    contest.Status, // Added status
 			"type":      rankType,
 			"startTime": contest.StartTime,
 		}
-		
+
 		// 缓存空数据
 		if jsonData, err := json.Marshal(rankData); err == nil {
 			config.RDB.Set(c, cacheKey, jsonData, ContestRankCachePeriod)
 		}
-		
-		c.JSON(http.StatusOK, gin.H{"code": 200, "data": rankData})
+
+		c.JSON(http.StatusOK, gin.H{"code": 200, "data": filterResponse(rankData)})
 		return
 	}
 
@@ -183,7 +236,7 @@ func GetContestRank(c *gin.Context) {
 		config.RDB.Set(c, cacheKey, jsonData, ContestRankCachePeriod)
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": rankData})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": filterResponse(rankData)})
 }
 
 // 初始化用户排名数据
@@ -193,7 +246,7 @@ func initUserRankData(rankMap map[uint]*ContestRankData, sub *ContestSubmission)
 			UserID:     sub.UserID,
 			Username:   sub.Username,
 			Avatar:     sub.Avatar,
-			Bio:        sub.Bio,           // 添加 Bio 信息
+			Bio:        sub.Bio, // 添加 Bio 信息
 			Problems:   make(map[string]string),
 			Scores:     make(map[string]int),
 			Attempts:   make(map[string]int),
@@ -224,19 +277,19 @@ func handleIOISubmission(userData *ContestRankData, sub *ContestSubmission) {
 	fmt.Printf("\n=== Processing IOI Submission ===\n")
 	fmt.Printf("Processing submission for user %s (ID: %d)\n", userData.Username, userData.UserID)
 	fmt.Printf("Problem ID: %s\n", sub.ProblemID)
-	
+
 	// 直接从数据库查询完整的提交信息
 	var submission models.Submission
 	if err := config.DB.First(&submission, sub.ID).Error; err != nil {
 		fmt.Printf("Error fetching submission details: %v\n", err)
 		return
 	}
-	
+
 	currentScore := 0
 	if len(submission.TestcasesStatus) > 0 {
 		fmt.Printf("TestcasesStatus found with length: %d\n", len(submission.TestcasesStatus))
 		fmt.Printf("TestcasesStatus content: %v\n", submission.TestcasesStatus)
-		
+
 		// 计算通过的测试点数量
 		passedCount := 0
 		for i, status := range submission.TestcasesStatus {
@@ -245,7 +298,7 @@ func handleIOISubmission(userData *ContestRankData, sub *ContestSubmission) {
 				passedCount++
 			}
 		}
-		
+
 		// 按通过测试点数量比例计算分数
 		currentScore = (passedCount * 100) / len(submission.TestcasesStatus)
 		fmt.Printf("Passed testcases: %d/%d\n", passedCount, len(submission.TestcasesStatus))
@@ -256,7 +309,7 @@ func handleIOISubmission(userData *ContestRankData, sub *ContestSubmission) {
 
 	// 检查现有分数
 	fmt.Printf("Current score for problem %s: %d\n", sub.ProblemID, userData.Scores[sub.ProblemID])
-	
+
 	// 更新最高分
 	if currentScore > userData.Scores[sub.ProblemID] {
 		fmt.Printf("Updating score from %d to %d\n", userData.Scores[sub.ProblemID], currentScore)
@@ -266,7 +319,7 @@ func handleIOISubmission(userData *ContestRankData, sub *ContestSubmission) {
 	} else {
 		fmt.Printf("Score not updated (current: %d, new: %d)\n", userData.Scores[sub.ProblemID], currentScore)
 	}
-	
+
 	fmt.Printf("=== End Processing ===\n\n")
 }
 
@@ -275,7 +328,7 @@ func getRankedList(rankMap map[uint]*ContestRankData, rankType string) []*Contes
 	fmt.Printf("\n=== Generating Rank List ===\n")
 	fmt.Printf("Total participants: %d\n", len(rankMap))
 	fmt.Printf("Rank type: %s\n", rankType)
-	
+
 	ranks := make([]*ContestRankData, 0, len(rankMap))
 	for userID, rank := range rankMap {
 		fmt.Printf("\nUser %s (ID: %d):\n", rank.Username, userID)
@@ -328,10 +381,67 @@ func GetContest(c *gin.Context) {
 		contest.Status = "running"
 	}
 
+	// 权限检查 (Company Mode update)
+	role := c.GetString("role")
+	userIDVal, _ := c.Get("userID")
+	userID, _ := userIDVal.(uint)
+
+	// 企业/私有模式的特殊状态字段
+	var userStartTime *time.Time
+	var userEndTime *time.Time
+	var userStatus string // "allowed", "running", "submitted"
+
+	if role != "admin" && contest.Role != "public" {
+		if userID == 0 {
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    403,
+				"message": "请登录后访问",
+			})
+			return
+		}
+		// 检查是否有授权
+		var cu models.ContestUser
+		if err := config.DB.Where("contest_id = ? AND user_id = ?", contest.ID, userID).First(&cu).Error; err != nil {
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    403,
+				"message": "未获得此考试授权",
+			})
+			return
+		}
+
+		userStatus = cu.Status
+		if cu.FirstLoginTime != nil {
+			userStartTime = cu.FirstLoginTime
+			if contest.Duration > 0 {
+				t := userStartTime.Add(time.Duration(contest.Duration) * time.Minute)
+				userEndTime = &t
+			}
+		}
+
+		// 检查个人时间是否结束
+		if userEndTime != nil && now.After(*userEndTime) {
+			contest.Status = "ended" // 对该用户而言已结束
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,
 		"message": "获取成功",
-		"data":    contest,
+		"data": gin.H{
+			"id":          contest.ID,
+			"title":       contest.Title,
+			"description": contest.Description,
+			"startTime":   contest.StartTime,
+			"endTime":     contest.EndTime,
+			"status":      contest.Status,
+			"problems":    contest.Problems,
+			"role":        contest.Role,
+			"duration":    contest.Duration,
+			// 用户特定信息
+			"userStartTime": userStartTime,
+			"userEndTime":   userEndTime,
+			"userStatus":    userStatus,
+		},
 	})
 }
 
@@ -643,7 +753,7 @@ func ExportContestRank(c *gin.Context) {
 	f.SetActiveSheet(index)
 
 	// 设置表头
-	headers := []string{"排名", "用户名", "个人简介"}  // 添加"个人简介"列
+	headers := []string{"排名", "用户名", "个人简介"} // 添加"个人简介"列
 	if rankType == "acm" {
 		headers = append(headers, "解题数", "罚时")
 	} else {
@@ -680,7 +790,7 @@ func ExportContestRank(c *gin.Context) {
 		// 写入基本信息
 		f.SetCellValue(sheetName, fmt.Sprintf("A%d", row), i+1)
 		f.SetCellValue(sheetName, fmt.Sprintf("B%d", row), rank.Username)
-		f.SetCellValue(sheetName, fmt.Sprintf("C%d", row), rank.Bio)  // 添加 Bio 信息
+		f.SetCellValue(sheetName, fmt.Sprintf("C%d", row), rank.Bio) // 添加 Bio 信息
 
 		if rankType == "acm" {
 			// ACM模式下的列偏移量需要+1，因为多了bio列
@@ -694,7 +804,7 @@ func ExportContestRank(c *gin.Context) {
 				} else if rank.Attempts[problemId] > 0 {
 					status = fmt.Sprintf("-%d", rank.Attempts[problemId])
 				}
-				f.SetCellValue(sheetName, fmt.Sprintf("%c%d", 'F'+j, row), status)  // 列号从F开始
+				f.SetCellValue(sheetName, fmt.Sprintf("%c%d", 'F'+j, row), status) // 列号从F开始
 			}
 		} else {
 			// IOI模式下的列偏移量也需要+1
@@ -702,7 +812,7 @@ func ExportContestRank(c *gin.Context) {
 			// 写入每题分数
 			for j, problemId := range problems {
 				score := rank.Scores[problemId]
-				f.SetCellValue(sheetName, fmt.Sprintf("%c%d", 'E'+j, row), score)  // 列号从E开始
+				f.SetCellValue(sheetName, fmt.Sprintf("%c%d", 'E'+j, row), score) // 列号从E开始
 			}
 		}
 	}
@@ -714,7 +824,7 @@ func ExportContestRank(c *gin.Context) {
 	}
 
 	// 调整bio列的宽度，因为可能内容较长
-	f.SetColWidth(sheetName, "C", "C", 30)  // 设置bio列宽度为30
+	f.SetColWidth(sheetName, "C", "C", 30) // 设置bio列宽度为30
 
 	// 生成文件名
 	timestamp := time.Now().Format("20060102150405")
@@ -760,7 +870,7 @@ func ClearContestRankCache(contestID string) {
 	// 同时清除 ACM 和 IOI 模式的缓存
 	cacheKeyACM := fmt.Sprintf(ContestRankCacheKey, contestID, "acm")
 	cacheKeyIOI := fmt.Sprintf(ContestRankCacheKey, contestID, "ioi")
-	
+
 	config.RDB.Del(context.Background(), cacheKeyACM)
 	config.RDB.Del(context.Background(), cacheKeyIOI)
 }

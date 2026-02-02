@@ -17,7 +17,18 @@
               <h1>{{ problem.title }}</h1>
             </div>
           </div>
-          <div class="title-actions">
+          <div class="title-right" v-if="contestInfo" style="display: flex; align-items: center; gap: 20px;">
+            <div class="contest-timer" style="background: #fdf6ec; color: #e6a23c; padding: 5px 15px; border-radius: 4px; font-weight: bold; border: 1px solid #faecd8;">
+              <i class="el-icon-timer" style="margin-right: 5px;"></i>
+              剩余时间: {{ formatTime(remainingTime) }}
+            </div>
+            <div class="title-actions">
+              <router-link :to="`/submissions?problemId=${problem.id}&contestId=${contestInfo.id}`" class="action-btn">
+                提交记录
+              </router-link>
+            </div>
+          </div>
+          <div class="title-actions" v-else>
             <router-link :to="`/submissions?problemId=${problem.id}`" class="action-btn">
               提交记录
             </router-link>
@@ -210,6 +221,24 @@ const stopResize = () => {
   document.removeEventListener('mouseup', stopResize)
 }
 
+const contestInfo = ref<{
+  id: string;
+  startTime: string;
+  endTime: string;
+  duration: number;
+  firstLoginTime?: string;
+} | null>(null)
+
+const remainingTime = ref(0)
+const timer = ref<any>(null)
+
+const formatTime = (seconds: number) => {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+}
+
 // 获取题目详情
 const fetchProblemDetail = async () => {
   try {
@@ -219,7 +248,15 @@ const fetchProblemDetail = async () => {
       return
     }
 
-    const response = await fetch(`/api/admin/problems/${route.params.id}`, {
+    const contestId = route.params.contestId
+    const problemId = route.params.problemId || route.params.id
+    
+    let url = `/api/problems/${problemId}`
+    if (contestId) {
+      url = `/api/contests/problem/${contestId}/${problemId}`
+    }
+
+    const response = await fetch(url, {
       headers: {
         Authorization: `Bearer ${userStore.token}`,
         'Content-Type': 'application/json',
@@ -257,6 +294,11 @@ const fetchProblemDetail = async () => {
       if (problem.value.languages.length > 0) {
         selectedLanguage.value = 'cpp'
       }
+
+      // 如果是比赛题目，获取比赛信息展示倒计时
+      if (contestId) {
+        fetchContestInfo(contestId as string)
+      }
     } else {
       throw new Error(result.message)
     }
@@ -266,6 +308,80 @@ const fetchProblemDetail = async () => {
     router.push('/problems')
   }
 }
+
+const fetchContestInfo = async (contestId: string) => {
+  try {
+    const response = await fetch(`/api/contests?id=${contestId}`, {
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+      },
+    })
+    const result = await response.json()
+    if (result.code === 200 && result.data.contests.length > 0) {
+      const contest = result.data.contests[0]
+      // 还需要检查当前用户在该考试的状态
+      const enterResp = await fetch(`/api/contests/${contestId}/enter`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${userStore.token}`,
+        }
+      })
+      const enterResult = await enterResp.json()
+      
+      const firstLogin = enterResult.data?.first_login_time || contest.startTime
+      
+      contestInfo.value = {
+        id: contest.id,
+        startTime: contest.startTime,
+        endTime: contest.endTime,
+        duration: contest.duration,
+        firstLoginTime: firstLogin
+      }
+      
+      startCountdown()
+    }
+  } catch (err) {
+    console.error('获取比赛信息失败', err)
+  }
+}
+
+const startCountdown = () => {
+  if (!contestInfo.value) return
+  
+  const update = () => {
+    const now = new Date().getTime()
+    let end: number
+    
+    if (contestInfo.value?.duration && contestInfo.value.duration > 0) {
+      // 招聘模式：从第一次进入开始计算时长
+      const start = new Date(contestInfo.value.firstLoginTime!).getTime()
+      end = start + contestInfo.value.duration * 60 * 1000
+    } else {
+      // 普通模式：固定的结束时间
+      end = new Date(contestInfo.value!.endTime).getTime()
+    }
+    
+    const diff = Math.max(0, Math.floor((end - now) / 1000))
+    remainingTime.value = diff
+    
+    if (diff <= 0) {
+      clearInterval(timer.value)
+      ElMessageBox.alert('考试时间已到，正在退出...', '提醒', {
+        confirmButtonText: '确定',
+        callback: () => {
+          router.push(`/contest/${contestInfo.value!.id}`)
+        }
+      })
+    }
+  }
+  
+  update()
+  timer.value = setInterval(update, 1000)
+}
+
+onUnmounted(() => {
+  if (timer.value) clearInterval(timer.value)
+})
 
 // 添加 monaco 编辑器相关的变量和函数
 const editorContainer = ref<HTMLElement>()

@@ -17,6 +17,10 @@
               <h1>{{ problem.title }}</h1>
             </div>
           </div>
+          <div class="header-timer" v-if="remainingTime > 0" style="display: flex; align-items: center; gap: 8px; font-weight: bold; color: #e6a23c; background: rgba(230, 162, 60, 0.1); padding: 5px 12px; border-radius: 4px; border: 1px solid rgba(230, 162, 60, 0.3);">
+            <i class="fas fa-clock"></i>
+            <span>{{ formatTime(remainingTime) }}</span>
+          </div>
           <div class="title-actions">
             <router-link :to="`/submissions?problemId=${problem.id}`" class="action-btn">
               提交记录
@@ -96,15 +100,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, onUnmounted, watch, inject, type Ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { marked } from 'marked'
+import { useUserStore } from '@/stores/modules/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as monaco from 'monaco-editor'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import markedKatex from 'marked-katex-extension'
-import { useUserStore } from '@/stores/modules/user'
-import { useRouter } from 'vue-router'
-import * as monaco from 'monaco-editor'
 
 // 配置 marked 支持 KaTeX
 marked.use(
@@ -131,8 +134,74 @@ marked.use(
 )
 
 const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 const contestId = route.params.contestId as string
-const problemIndex = route.params.problemIndex as string // 直接使用路由参数中的字母索引(A,B,C...)
+const problemIndex = route.params.problemIndex as string
+
+// 倒计时相关
+const remainingTime = ref(0)
+const timer = ref<any>(null)
+const contestInfo = ref<any>(null)
+
+const formatTime = (seconds: number) => {
+  if (seconds <= 0) return '00:00:00'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+}
+
+const startCountdown = () => {
+  if (timer.value) clearInterval(timer.value)
+  
+  const update = () => {
+    if (!contestInfo.value) return
+    const now = new Date().getTime()
+    let end = new Date(contestInfo.value.endTime).getTime()
+    
+    if (contestInfo.value.userEndTime) {
+      end = new Date(contestInfo.value.userEndTime).getTime()
+    }
+    
+    const diff = Math.max(0, Math.floor((end - now) / 1000))
+    remainingTime.value = diff
+    
+    if (diff <= 0) {
+      clearInterval(timer.value)
+      ElMessageBox.alert('考试时间已到，正在退出...', '提醒', {
+        confirmButtonText: '确定',
+        callback: () => {
+          router.push(`/contest/${contestId}`)
+        }
+      })
+    }
+  }
+  
+  update()
+  timer.value = setInterval(update, 1000)
+}
+
+const fetchContestInfo = async () => {
+  try {
+    const response = await fetch(`/api/contests/${contestId}`, {
+      headers: { Authorization: `Bearer ${userStore.token}` }
+    })
+    const data = await response.json()
+    if (data.code === 200) {
+      contestInfo.value = data.data
+      // 如果还没开始
+      if (data.data.status === 'not_started') {
+         // handle not started
+      } else {
+         startCountdown()
+      }
+    }
+  } catch (e) {
+    console.error(e)
+  }
+}
+
 
 const leftWidth = ref(window.innerWidth * 0.65) // 设置初始宽度为窗口宽度的65%
 const minWidth = 400 // 最小宽度
@@ -143,8 +212,7 @@ const isResizing = ref(false)
 const startX = ref(0)
 const startWidth = ref(0)
 
-const userStore = useUserStore()
-const router = useRouter()
+
 
 const problem = ref({
   id: '',
@@ -393,16 +461,20 @@ const initEditor = () => {
   })
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (!userStore.token) {
     router.push('/sign-in')
     return
   }
-  fetchProblemId()
+  
+  // 并行获取
+  await Promise.all([fetchContestInfo(), fetchProblemId()])
+  
   initEditor()
 })
 
 onUnmounted(() => {
+  if (timer.value) clearInterval(timer.value)
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
   if (editor) {

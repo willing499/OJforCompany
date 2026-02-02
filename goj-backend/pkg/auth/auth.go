@@ -2,9 +2,6 @@ package auth
 
 import (
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/types"
 	"io"
 	"log"
 	"net/http"
@@ -12,6 +9,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/types"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -747,19 +748,36 @@ func GetUserContests(c *gin.Context) {
 	var total int64
 
 	// 获取总数
-	config.DB.Table("contest_participants").
-		Where("user_id = ?", user.ID).
-		Count(&total)
+	config.DB.Raw(`
+		SELECT COUNT(*) FROM (
+			SELECT contest_id FROM contest_participants WHERE user_id = ?
+			UNION
+			SELECT contest_id FROM contest_users WHERE user_id = ?
+		) combined
+	`, user.ID, user.ID).Scan(&total)
 
 	// 获取分页数据
-	err := config.DB.Table("contests").
-		Select("contests.*, cp.rank, cp.score, (SELECT COUNT(*) FROM contest_participants WHERE contest_id = contests.id) as total_participants").
-		Joins("JOIN contest_participants cp ON cp.contest_id = contests.id").
-		Where("cp.user_id = ?", user.ID).
-		Order("contests.start_time DESC").
-		Limit(pageSize).
-		Offset(offset).
-		Find(&contestRecords).Error
+	// 修改：同时查询 contest_participants (公开比赛) 和 contest_users (私有考试/笔试)
+	err := config.DB.Raw(`
+		SELECT * FROM (
+			SELECT c.*, cp.rank, cp.score, 
+				(SELECT COUNT(*) FROM contest_participants WHERE contest_id = c.id) as total_participants
+			FROM contests c
+			JOIN contest_participants cp ON cp.contest_id = c.id
+			WHERE cp.user_id = ?
+			
+			UNION
+			
+			SELECT c.*, 0 as rank, 0 as score,
+				(SELECT COUNT(*) FROM contest_users WHERE contest_id = c.id) as total_participants
+			FROM contests c
+			JOIN contest_users cu ON cu.contest_id = c.id
+			WHERE cu.user_id = ? AND c.role = 'private'
+			AND NOT EXISTS (SELECT 1 FROM contest_participants WHERE contest_id = c.id AND user_id = ?)
+		) combined
+		ORDER BY start_time DESC
+		LIMIT ? OFFSET ?
+	`, user.ID, user.ID, user.ID, pageSize, offset).Scan(&contestRecords).Error
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, Response{

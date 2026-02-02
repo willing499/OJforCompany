@@ -57,6 +57,14 @@
               <el-button type="primary" size="small" @click="handleEdit(row)">
                 编辑
               </el-button>
+              <el-button 
+                v-if="row.role === 'private'"
+                type="info" 
+                size="small" 
+                @click="$router.push(`/admin/contest/permissions/${row.id}`)"
+              >
+                授权
+              </el-button>
               <el-button
                 type="warning"
                 size="small"

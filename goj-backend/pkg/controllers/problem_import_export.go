@@ -4,14 +4,15 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
-	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
+	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -68,67 +69,98 @@ func ImportProblems(c *gin.Context) {
 		return
 	}
 
-	// 递归处理 ZIP 文件
+	// 预检查：先解压上传的文件，看是否直接包含 problem.json
+	// 如果直接包含，说明上传的是单个题目包
 	var importedCount int
-	var processZipFile func(string) error
+	isSingleProblem := false
 
-	processZipFile = func(zipPath string) error {
-		// 创建临时目录解压当前 ZIP
-		tmpDir, err := os.MkdirTemp("", "problem_tmp_*")
-		if err != nil {
-			return fmt.Errorf("创建临时目录失败: %v", err)
+	checkDir, err := os.MkdirTemp("", "problem_check_root_*")
+	if err == nil {
+		defer os.RemoveAll(checkDir)
+		if err := unzip(uploadPath, checkDir); err == nil {
+			if _, err := os.Stat(filepath.Join(checkDir, "problem.json")); err == nil {
+				isSingleProblem = true
+			}
 		}
-		defer os.RemoveAll(tmpDir)
+	}
 
-		// 解压当前 ZIP
-		if err := unzip(zipPath, tmpDir); err != nil {
-			return fmt.Errorf("解压文件失败: %v", err)
+	if isSingleProblem {
+		if err := importProblem(tx, uploadPath, &importedCount); err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": err.Error(),
+			})
+			return
 		}
+	} else {
+		// 递归处理 ZIP 文件
+		var processZipFile func(string) error
 
-		// 遍历解压后的目录
-		return filepath.Walk(tmpDir, func(path string, info os.FileInfo, err error) error {
+		processZipFile = func(zipPath string) error {
+			// 创建临时目录解压当前 ZIP
+			tmpDir, err := os.MkdirTemp("", "problem_tmp_*")
+			if err != nil {
+				return fmt.Errorf("创建临时目录失败: %v", err)
+			}
+			defer os.RemoveAll(tmpDir)
+
+			// 解压当前 ZIP
+			if err := unzip(zipPath, tmpDir); err != nil {
+				return fmt.Errorf("解压文件失败: %v", err)
+			}
+
+			// 1. 检查当前解压目录是否包含 problem.json (如果是单题包但在 ZIP 里套了一层文件夹)
+			if _, err := os.Stat(filepath.Join(tmpDir, "problem.json")); err == nil {
+				return importProblemFromDir(tx, tmpDir, &importedCount)
+			}
+
+			// 2. 遍历解压后的目录
+			entries, err := os.ReadDir(tmpDir)
 			if err != nil {
 				return err
 			}
 
-			// 如果是 ZIP 文件，递归处理
-			if !info.IsDir() && strings.HasSuffix(info.Name(), ".zip") {
-				// 检查是否是题目 ZIP（通过查找 problem.json）
-				tmpUnzipDir, err := os.MkdirTemp("", "problem_check_*")
-				if err != nil {
-					return err
-				}
-				defer os.RemoveAll(tmpUnzipDir)
+			for _, entry := range entries {
+				path := filepath.Join(tmpDir, entry.Name())
 
-				if err := unzip(path, tmpUnzipDir); err != nil {
-					return err
-				}
-
-				// 检查是否包含 problem.json
-				if _, err := os.Stat(filepath.Join(tmpUnzipDir, "problem.json")); err == nil {
-					// 这是一个题目 ZIP，处理题目导入
-					if err := importProblem(tx, path, &importedCount); err != nil {
-						return err
+				if entry.IsDir() {
+					// 检查子目录是否是题目目录
+					if _, err := os.Stat(filepath.Join(path, "problem.json")); err == nil {
+						if err := importProblemFromDir(tx, path, &importedCount); err != nil {
+							return err
+						}
+					} else {
+						// 递归处理子目录中的 ZIP 或搜索更深层（可选，通常只处理一层）
+						// 为了简单，这里只检查子目录是否包含 ZIP
+						subEntries, _ := os.ReadDir(path)
+						for _, subEntry := range subEntries {
+							if !subEntry.IsDir() && strings.HasSuffix(subEntry.Name(), ".zip") {
+								if err := processZipFile(filepath.Join(path, subEntry.Name())); err != nil {
+									return err
+								}
+							}
+						}
 					}
-				} else {
-					// 这可能是一个包含多个题目的 ZIP，递归处理
+				} else if strings.HasSuffix(entry.Name(), ".zip") {
+					// 这是一个 ZIP 文件，可能包含题目
 					if err := processZipFile(path); err != nil {
 						return err
 					}
 				}
 			}
 			return nil
-		})
-	}
+		}
 
-	// 处理上传的文件
-	if err := processZipFile(uploadPath); err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": err.Error(),
-		})
-		return
+		// 处理上传的文件
+		if err := processZipFile(uploadPath); err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": err.Error(),
+			})
+			return
+		}
 	}
 
 	// 提交事务
@@ -146,7 +178,7 @@ func ImportProblems(c *gin.Context) {
 	})
 }
 
-// importProblem 导入单个题目
+// importProblem 导入单个题目 (ZIP)
 func importProblem(tx *gorm.DB, zipPath string, importedCount *int) error {
 	// 创建临时目录
 	problemTmpDir, err := os.MkdirTemp("", "problem_import_*")
@@ -160,8 +192,13 @@ func importProblem(tx *gorm.DB, zipPath string, importedCount *int) error {
 		return fmt.Errorf("解压题目文件失败: %v", err)
 	}
 
+	return importProblemFromDir(tx, problemTmpDir, importedCount)
+}
+
+// importProblemFromDir 从已解压目录导入单个题目
+func importProblemFromDir(tx *gorm.DB, dir string, importedCount *int) error {
 	// 读取题目信息
-	problemJsonPath := filepath.Join(problemTmpDir, "problem.json")
+	problemJsonPath := filepath.Join(dir, "problem.json")
 	jsonData, err := os.ReadFile(problemJsonPath)
 	if err != nil {
 		return fmt.Errorf("读取题目信息失败: %v", err)
@@ -242,7 +279,12 @@ func importProblem(tx *gorm.DB, zipPath string, importedCount *int) error {
 
 	// 复制题目文件到目标目录
 	problemDir := filepath.Join("data", "problems", newProblemID)
-	if err := copyDir(problemTmpDir, problemDir); err != nil {
+	// 确保目录存在
+	if err := os.MkdirAll(filepath.Dir(problemDir), 0755); err != nil {
+		return fmt.Errorf("创建题目存储目录失败: %v", err)
+	}
+
+	if err := copyDir(dir, problemDir); err != nil {
 		return fmt.Errorf("复制题目文件失败: %v", err)
 	}
 

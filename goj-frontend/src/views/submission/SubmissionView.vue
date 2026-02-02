@@ -97,11 +97,11 @@
             </td>
             <td>
               <router-link
-                :to="`/problem/${submission.ProblemID}`"
+                :to="contestId ? `/contest/${contestId}/problem/${submission.displayId || submission.ProblemID}` : `/problem/${submission.ProblemID}`"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <span class="problem-id-badge"> #{{ submission.ProblemID }} </span>
+                <span class="problem-id-badge"> #{{ submission.displayId || submission.ProblemID }} </span>
               </router-link>
             </td>
             <td>
@@ -189,6 +189,24 @@ import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/modules/app'
 import type { Submission } from '@/types/submission'
 
+// 修改类型定义
+interface Submission {
+  ID: number
+  ProblemID: string
+  problemTitle: string
+  username: string
+  Language: string
+  Code: string
+  Status: string
+  TimeUsed: number
+  MemoryUsed: number
+  SubmitTime: string
+  ContestID?: string
+  CodeLength?: number
+  userAvatar?: string
+  displayId?: string // 添加显示ID
+}
+
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
@@ -198,9 +216,32 @@ const appStore = useAppStore()
 const status = ref('')
 const submissions = ref<Submission[]>([])
 const total = ref(0)
+const contestId = ref(route.query.contestId as string || '')
+const problemId = ref(route.query.problemId as string || '')
+const username = ref(route.query.username as string || '')
 const currentPage = ref(1)
 const pageSize = ref(20)
 const loading = ref(false)
+const problemMapping = ref<Record<string, string>>({})
+
+const fetchContestProblems = async () => {
+  if (!contestId.value) return
+  try {
+    const response = await fetch(`/api/contests/problems/${contestId.value}`, {
+      headers: { Authorization: `Bearer ${userStore.token}` }
+    })
+    const data = await response.json()
+    if (data.code === 200 && data.data.problems) {
+      const mapping: Record<string, string> = {}
+      data.data.problems.forEach((p: any, index: number) => {
+        mapping[p.id] = String.fromCharCode(65 + index)
+      })
+      problemMapping.value = mapping
+    }
+  } catch (e) {
+    console.error(e)
+  }
+}
 
 // 计算总页数
 const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
@@ -237,10 +278,7 @@ const displayedPages = computed(() => {
   return rangeWithDots
 })
 
-// 添加新的状态
-const problemId = ref('')
-const contestId = ref('')
-const username = ref('')
+
 
 
 // 添加一个新的 ref 来存储原始数据
@@ -284,6 +322,13 @@ const fetchSubmissions = async () => {
       throw new Error('获取提交记录失败')
     }
 
+    // 预先获取比赛题目映射
+    if (contestId.value) {
+      await fetchContestProblems()
+    } else {
+      problemMapping.value = {}
+    }
+
     const data = await response.json()
     if (data.code === 200) {
       // 保存原始数据
@@ -299,6 +344,7 @@ const fetchSubmissions = async () => {
         problemTitle: submission.problemTitle,
         username: submission.username,
         userAvatar: submission.userAvatar,
+        displayId: (contestId.value && submission.ProblemID && problemMapping.value[submission.ProblemID]) ? problemMapping.value[submission.ProblemID] : undefined
       }))
 
       // 应用状态筛选

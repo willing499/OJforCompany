@@ -1,4 +1,4 @@
-import { defineStore, PiniaPluginContext } from 'pinia'
+import { defineStore } from 'pinia'
 import { userApi } from '@/api/user'
 import type { User, LoginResponse, PasswordUpdateResponse } from '@/types/user'
 
@@ -153,5 +153,5 @@ export const useUserStore = defineStore<
   persist: {
     key: 'user-store',
     paths: ['token', 'userInfo', 'isAuthenticated', 'userAvatar'],
-  } as PiniaPluginContext['options']['persist'],
+  },
 })

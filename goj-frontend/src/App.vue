@@ -35,7 +35,7 @@
             <span v-else>🎨</span>
           </button>
           <div v-if="showColorPicker" class="color-picker-dropdown">
-            <input type="color" v-model="customColor" @input="c" />
+            <input type="color" v-model="customColor" @input="applyCustomTheme" />
           </div>
         </div>
 
@@ -50,8 +50,8 @@
             class="user-avatar"
           />
           <div v-show="showUserMenu" class="user-dropdown">
-            <router-link to="/profile" class="dropdown-item">个人主页</router-link>
-            <router-link to="/settings" class="dropdown-item">设置</router-link>
+            <!-- <router-link to="/profile" class="dropdown-item">个人主页</router-link> -->
+            <!-- <router-link to="/settings" class="dropdown-item">设置</router-link> -->
             <router-link
               v-if="userStore.userInfo?.role === 'admin'"
               to="/admin"
@@ -161,13 +161,13 @@ export default defineComponent({
     })
 
     const navItems = [
-      { path: '/', name: '首页' },
-      { path: '/problems', name: '题库' },
+      // { path: '/', name: '首页' },
       { path: '/contests', name: '比赛' },
+      { path: '/problems', name: '题库' },
       { path: '/submissions', name: '测评' },
       // { path: '/groups', name: '群组' },
-      { path: '/discuss', name: '讨论' },
-      { path: '/rank', name: '排名' },
+      // { path: '/discuss', name: '讨论' },
+      // { path: '/rank', name: '排名' },
     ]
 
     const handleNavClick = () => {
@@ -278,7 +278,7 @@ export default defineComponent({
 
 body {
   margin: 0;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%); 
+  background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%);
   color: var(--text-light);
   transition: all 0.3s ease;
 }

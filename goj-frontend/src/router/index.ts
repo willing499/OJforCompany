@@ -5,10 +5,16 @@ import { useUserStore } from '@/stores/modules/user'
 import NotFoundView from '@/views/NotFoundView.vue'
 
 const routes: Array<RouteRecordRaw> = [
-  {
+    {
     path: '/',
     name: 'home',
-    component: HomeView,
+    redirect: () => {
+      const userStore = useUserStore()
+      if (userStore.isAuthenticated) {
+        return userStore.userInfo?.role === 'admin' ? '/admin' : '/contests'
+      }
+      return '/sign-in'
+    },
   },
   {
     path: '/sign-in',

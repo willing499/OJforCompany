@@ -54,7 +54,13 @@ const handleLogin = async () => {
   try {
     loading.value = true
     await userStore.login(account.value, password.value)
-    router.push('/')
+    // router.push('/')
+    // 根据角色跳转
+    if (userStore.userInfo?.role === 'admin') {
+      router.push('/admin')
+    } else {
+      router.push('/contests')
+    }
   } catch (error) {
     const apiError = error as AxiosError<ApiResponse>
     errorMessage.value = apiError.response?.data?.message || '登录失败，请重试'

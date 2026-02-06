@@ -434,7 +434,7 @@ const initEditor = () => {
   editor = monaco.editor.create(editorContainer.value, {
     value: code.value,
     language: selectedLanguage.value,
-    theme: isLightTheme.value ? 'vs' : 'vs-dark',
+    theme: 'vs-dark',
     automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 14,
@@ -456,8 +456,9 @@ const initEditor = () => {
   })
 
   // 监听主题变化
-  watch(isLightTheme, (isLight: boolean) => {
-    monaco.editor.setTheme(isLight ? 'vs' : 'vs-dark')
+  // 保持编辑器深色主题
+  watch(isLightTheme, () => {
+    monaco.editor.setTheme('vs-dark')
   })
 }
 

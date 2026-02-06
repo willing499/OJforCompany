@@ -387,7 +387,9 @@ onUnmounted(() => {
 const editorContainer = ref<HTMLElement>()
 let editor: monaco.editor.IStandaloneCodeEditor
 
-const isLightTheme = inject('isLightTheme') as Ref<boolean>
+// const isLightTheme = inject('isLightTheme') as Ref<boolean>
+const isLightTheme = ref<boolean>(false)
+
 
 
 // 初始化编辑器
@@ -398,7 +400,8 @@ const initEditor = () => {
   editor = monaco.editor.create(editorContainer.value, {
     value: code.value,
     language: selectedLanguage.value,
-    theme: isLightTheme.value ? 'vs' : 'vs-dark',
+    // theme: isLightTheme.value ? 'vs' : 'vs-dark',
+    theme: 'vs-dark',
     automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 14,
@@ -421,7 +424,8 @@ const initEditor = () => {
 
   // 监听主题变化
   watch(isLightTheme, (isLight) => {
-    monaco.editor.setTheme(isLight ? 'vs' : 'vs-dark')
+    // monaco.editor.setTheme(isLight ? 'vs' : 'vs-dark')
+    monaco.editor.setTheme('vs-dark')
   })
 }
 

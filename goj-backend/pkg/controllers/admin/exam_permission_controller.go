@@ -3,14 +3,17 @@ package admin
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/utils"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // GrantExamPermissionRequest 授予权限请求
@@ -36,34 +39,60 @@ func GrantExamPermission(c *gin.Context) {
 		return
 	}
 
-	// 1. 检查是否重复授予
+	// 1. 检查是否重复授予 (含软删除记录)
 	var existing models.ContestUser
-	if err := config.DB.Where("contest_id = ? AND user_id = ?", req.ContestID, req.UserID).First(&existing).Error; err == nil {
-		// 已存在则返回现有信息
-		c.JSON(http.StatusOK, gin.H{
-			"message": "该候选人已拥有此考试权限",
-			"data": gin.H{
-				"accessKey": existing.AccessKey,
-				"link":      "/exam/enter?token=" + existing.AccessKey, // 示例前台链接
-			},
-		})
+	accessKey := ""
+	if err := config.DB.Unscoped().Where("contest_id = ? AND user_id = ?", req.ContestID, req.UserID).First(&existing).Error; err == nil {
+		if !existing.DeletedAt.Valid {
+			// 已存在则返回现有信息
+			c.JSON(http.StatusOK, gin.H{
+				"message": "该候选人已拥有此考试权限",
+				"data": gin.H{
+					"accessKey": existing.AccessKey,
+					"link":      "/exam/enter?token=" + existing.AccessKey, // 示例前台链接
+				},
+			})
+			return
+		}
+
+		// 软删除记录恢复并重新发放 AccessKey
+		accessKey = GenerateAccessKey()
+		updates := map[string]interface{}{
+			"deleted_at":       nil,
+			"access_key":       accessKey,
+			"status":           "allowed",
+			"first_login_time": nil,
+			"submit_time":      nil,
+			"login_ip":         "",
+			"score":            0,
+			"updated_at":       time.Now(),
+		}
+
+		if err := config.DB.Unscoped().Model(&models.ContestUser{}).
+			Where("contest_id = ? AND user_id = ?", req.ContestID, req.UserID).
+			Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "恢复权限失败: " + err.Error()})
+			return
+		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询权限失败: " + err.Error()})
 		return
 	}
 
-	// 2. 生成 AccessKey
-	accessKey := GenerateAccessKey()
+	// 2. 如果不存在记录则创建 ContestUser 记录
+	if accessKey == "" {
+		accessKey = GenerateAccessKey()
+		newRecord := models.ContestUser{
+			ContestID: req.ContestID,
+			UserID:    req.UserID,
+			AccessKey: accessKey,
+			Status:    "allowed",
+		}
 
-	// 3. 创建 ContestUser 记录
-	newRecord := models.ContestUser{
-		ContestID: req.ContestID,
-		UserID:    req.UserID,
-		AccessKey: accessKey,
-		Status:    "allowed",
-	}
-
-	if err := config.DB.Create(&newRecord).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "数据库写入失败: " + err.Error()})
-		return
+		if err := config.DB.Create(&newRecord).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "数据库写入失败: " + err.Error()})
+			return
+		}
 	}
 
 	// 4. 获取辅助信息用于邮件 (这里查一下信息返回给HR前端)
@@ -127,12 +156,12 @@ func GetExamCandidatesList(c *gin.Context) {
 	}
 	var total int64
 
-	// 查询该场考试的所有关联记录
+	// 查询该场考试的所有关联记录 (过滤软删除)
 	// 注意表名：contest_users, users
 	db := config.DB.Table("contest_users").
 		Select("contest_users.*, users.username, users.email").
 		Joins("left join users on users.id = contest_users.user_id").
-		Where("contest_users.contest_id = ?", contestID)
+		Where("contest_users.contest_id = ? AND contest_users.deleted_at IS NULL", contestID)
 
 	db.Count(&total)
 

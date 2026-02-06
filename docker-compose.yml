@@ -22,6 +22,13 @@ services:
     security_opt:
       # 禁用 seccomp 安全限制，有时能解决 MySQL 在容器内的一些权限问题 (可选, 默认不禁用)
       - seccomp:unconfined
+    # 健康检查：确保 MySQL 完全启动后再接受连接
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
     # 容器启动时执行的命令，用于配置 MySQL 运行参数
     command:
       # 设置默认认证插件，提高旧客户端兼容性
@@ -66,6 +73,13 @@ services:
     restart: always
     # 启动命令：开启 AOF（Append Only File）持久化
     command: redis-server --appendonly yes
+    # 健康检查：确保 Redis 完全启动后再接受连接
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
     volumes:
       # 数据卷挂载：将宿主机上的具名卷 redis_data 挂载到容器内的 /data 目录，实现数据持久化
       - redis_data:/data
@@ -119,10 +133,12 @@ services:
       - ./goj-backend:/app
     # 使用 air 启动以支持代码热更新
     command: air -c .air.toml
-    # 依赖服务：确保 goj-mysql 和 goj-redis 启动后，再启动 goj-backend
+    # 依赖服务：确保 goj-mysql 和 goj-redis 启动并且健康后，再启动 goj-backend
     depends_on:
-      - goj-mysql
-      - goj-redis
+      goj-mysql:
+        condition: service_healthy
+      goj-redis:
+        condition: service_healthy
     networks:
       - goj-network
     logging: *default-logging
@@ -147,7 +163,8 @@ services:
     environment:
       - WATCHPACK_POLLING=true
     depends_on:
-      - goj-backend
+      goj-backend:
+        condition: service_started
     networks:
       - goj-network
     logging: *default-logging

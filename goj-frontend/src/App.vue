@@ -35,7 +35,7 @@
             <span v-else>🎨</span>
           </button>
           <div v-if="showColorPicker" class="color-picker-dropdown">
-            <input type="color" v-model="customColor" @input="applyCustomTheme" />
+            <input type="color" v-model="customColor" @input="c" />
           </div>
         </div>
 
@@ -244,19 +244,41 @@ export default defineComponent({
 
 <style>
 :root {
+  /* [主色调] Keybase Green: 核心品牌色，用于主要按钮、选中状态和重要强调 */
+  /* 对应 UI: 登录/注册按钮背景、导航栏链接悬停、Switch 开关激活状态 */
   --primary-color: #42b983;
+
+  /* [深色背景] 用于 Dark Mode 下的全局页面背景 */
   --bg-dark: #1a1a1a;
+
+  /* [浅色背景变量] 注意：此处原定义为绿色(#42b983)，在实际使用中可能作为强调背景 */
+  /* 若需纯白背景通常使用内联或 base.css 中的 var(--white) */
   --bg-light: #42b983;
+
+  /* [浅色文字] 纯白: 用于深色背景上的主要文本 */
+  /* 对应 UI: 深色模式下的正文、导航栏链接默认颜色 */
   --text-light: #ffffff;
+
+  /* [深色文字] 深蓝灰: 用于浅色背景上的主要文本 */
+  /* 对应 UI: 浅色模式下的正文、代码块文本 */
   --text-dark: #2c3e50;
+
+  /* [灰色文字] 次要文本颜色 */
+  /* 对应 UI: 辅助说明、未选中状态、Placeholders */
   --text-gray: #8a8a8a;
+
+  /* [导航栏背景-深色] 黑色半透明 */
+  /* 对应 UI: 顶部导航栏在深色模式下的玻璃拟态背景 */
   --nav-bg-dark: rgba(0, 0, 0, 0.2);
+
+  /* [导航栏背景-浅色] 白色半透明 */
+  /* 对应 UI: 顶部导航栏在浅色模式下的玻璃拟态背景 */
   --nav-bg-light: rgba(255, 255, 255, 0.1);
 }
 
 body {
   margin: 0;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%);
+  background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%); 
   color: var(--text-light);
   transition: all 0.3s ease;
 }

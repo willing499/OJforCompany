@@ -47,17 +47,17 @@
 
     <div class="list-section">
       <el-table :data="permissionList" v-loading="loading" style="width: 100%" border stripe>
-        <el-table-column prop="ID" label="ID" width="80" />
-        <el-table-column prop="Username" label="用户名" min-width="120" />
-        <el-table-column prop="Email" label="邮箱" min-width="180" />
-        <el-table-column prop="AccessKey" label="Access Token" min-width="200">
+        <el-table-column prop="id" label="ID" width="80" />
+        <el-table-column prop="username" label="用户名" min-width="120" />
+        <el-table-column prop="email" label="邮箱" min-width="180" />
+        <el-table-column prop="accessKey" label="Access Token" min-width="200">
            <template #default="{ row }">
-            <el-tag type="info" class="token-tag">{{ row.AccessKey }}</el-tag>
+            <el-tag type="info" class="token-tag">{{ row.accessKey }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="CreatedAt" label="授权时间" width="180">
+        <el-table-column prop="createdAt" label="授权时间" width="180">
           <template #default="{ row }">
-            {{ new Date(row.CreatedAt).toLocaleString() }}
+            {{ row.createdAt ? new Date(row.createdAt).toLocaleString() : '-' }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
@@ -151,7 +151,7 @@ const searchUsers = async (query: string) => {
   try {
     // Assuming generic search endpoint. If not, might need a specialized one.
     // Usually admin user list has search params.
-    const res = await fetch(`/api/admin/users?query=${query}&page=1&pageSize=20`, {
+     const res = await fetch(`/api/admin/users?search=${encodeURIComponent(query)}&page=1&pageSize=20`, {
        headers: { 'Authorization': `Bearer ${userStore.token}` }
     })
     const data = await res.json()
@@ -168,7 +168,7 @@ const searchUsers = async (query: string) => {
          // const data = await response.json()
          // users.value = data.data.users
          
-         const list = data.data.users || []
+         const list = data.data?.users || []
          userOptions.value = list.map((u: any) => ({
            ID: u.ID,
            Username: u.Username,

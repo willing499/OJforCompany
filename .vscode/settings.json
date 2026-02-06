@@ -3,5 +3,6 @@
     "typescript.enablePromptUseWorkspaceTsdk": true,
     "vue.server.hybridMode": false,
     "typescript.preferences.preferTypeOnlyAutoImports": true,
-    "remote.autoForwardPortsFallback": 0
+    "remote.autoForwardPortsFallback": 0,
+    "Codegeex.RepoIndex": true
 }

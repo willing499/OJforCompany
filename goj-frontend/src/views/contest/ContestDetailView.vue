@@ -52,6 +52,11 @@
           </div>
         </div>
 
+        <!-- <div class="contest-description-box" v-if="renderedDescription">
+          <h2>比赛描述</h2>
+          <div class="markdown-body" v-html="renderedDescription"></div>
+        </div> -->
+
         <div class="problems-section">
           <h2>比赛题目</h2>
           <div v-if="needsToEnter" class="enter-exam-box" style="text-align: center; padding: 40px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-top: 10px;">
@@ -94,10 +99,6 @@
             </table>
           </div>
         </div>
-      </div>
-
-      <div class="right-section">
-        <div class="contest-description markdown-body" v-html="renderedDescription"></div>
       </div>
     </div>
   </div>
@@ -417,27 +418,57 @@ onMounted(() => {
 }
 
 .content-wrapper {
-  display: flex;
-  gap: 2rem;
-  align-items: flex-start;
+  display: block; /* 改为块级，方便居中 */
+  max-width: 1000px; /* 稍微缩小一点，更聚焦 */
+  margin: 0 auto;
 }
 
 .left-section {
-  flex: 1;
-  min-width: 0; /* 防止flex子项溢出 */
+  width: 100%;
+  /* [TiGER Style] 居中的大卡片容器 */
+  background: #ffffff;
+  border: 1px solid #E2E8F0; /* slate-200 */
+  border-radius: 12px;
+  padding: 2.5rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
-.right-section {
-  width: 300px;
-  flex-shrink: 0;
+.contest-description-box {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  background: #f8fafc; /* slate-50 */
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.contest-description-box h2 {
+    color: #0284c7;
+    font-size: 1.4rem;
+    margin-bottom: 1rem;
+    border-left: 4px solid #0284c7;
+    padding-left: 1rem;
+}
+
+.problems-section h2 {
+    color: #0284c7;
+    font-size: 1.4rem;
+    margin-bottom: 1.5rem;
+    border-left: 4px solid #0284c7;
+    padding-left: 1rem;
 }
 
 .contest-header {
-  background: rgba(255, 255, 255, 0.05);
+  /* [原样式] 玻璃拟态 */
+  /* background: rgba(255, 255, 255, 0.05); */
+  /* border: 1px solid rgba(255, 255, 255, 0.1); */
+
+  /* [TiGER Style] 头部区域背景 -> 极浅蓝(tiger-50) */
+  background: #f0f7ff;
+  border: 1px solid #bae2fd; /* tiger-200 作为边框 */
+  
   padding: 2rem;
   border-radius: 12px;
   margin-bottom: 2rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .header-actions {
@@ -467,39 +498,51 @@ onMounted(() => {
   transition: all 0.3s ease;
 }
 
-.contest-description {
-  background: rgba(255, 255, 255, 0.05);
-  padding: 2rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  position: sticky;
-  top: 80px; /* 与顶部的距离 */
-}
-
 .problems-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate; /* 用于圆角 */
+  border-spacing: 0;
   margin-top: 1rem;
-}
-
-.problems-table th,
-.problems-table td {
-  padding: 1rem;
-  text-align: left;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  /* [TiGER Style] 表格整体样式 */
 }
 
 .problems-table th {
-  font-weight: 500;
-  color: #006996;
+  padding: 1rem;
+  text-align: left;
+  border-bottom: 2px solid #e2e8f0; /* slate-200 強調表头 */
+  
+  font-weight: 600;
+  /* color: #006996; */
+  /* [TiGER Style] 表头文字使用 tiger-600 */
+  color: #0284c7;
+  background: #f8fafc; /* slate-50 表头背景 */
+}
+
+.problems-table td {
+  padding: 1rem;
+  text-align: left;
+  
+  /* [原样式] 分割线 */
+  /* border-bottom: 1px solid rgba(255, 255, 255, 0.1); */
+  /* [TiGER Style] 分割线 slate-200 */
+  border-bottom: 1px solid #f1f5f9; /* slate-100 */
+  
+  color: #334155; /* slate-700 内容文字 */
+}
+
+.problems-table tr:hover td {
+  background-color: #f0f9ff; /* tiger-50 悬停高亮 */
 }
 
 .problem-link {
-  color: var(--primary-color);
+  /* color: var(--primary-color); */
+  /* [TiGER Style] 链接颜色 tiger-600 */
+  color: #0284c7;
   text-decoration: none;
   padding: 0.3rem 0.6rem;
   border-radius: 4px;
   transition: all 0.3s ease;
+  font-weight: 500;
 }
 
 .problem-link:hover:not(.disabled) {
@@ -571,6 +614,27 @@ onMounted(() => {
 
 .header-main {
   margin-bottom: 1rem;
+}
+
+.header-main h1 {
+    color: #082f49; /* tiger-950 */
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.participant-info {
+  /* color: var(--text-light); */
+  color: #64748b; /* slate-500 */
+  font-size: 0.9rem;
+}
+
+.time-item {
+  color: #334155; /* slate-700 */
+}
+
+.time-label {
+    color: #64748b; /* slate-500 */
+    font-weight: 500;
 }
 
 .header-actions {

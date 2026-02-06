@@ -339,18 +339,35 @@ const openContest = (contest: Contest) => {
 }
 
 .contest-card {
-  background: rgba(255, 255, 255, 0.05);
+  /* [原样式] 半透明背景 */
+  /* background: rgba(255, 255, 255, 0.05); */
+  
+  /* [TiGER Style] 纯白背景，卡片化 */
+  background: #ffffff;
+  
   padding: 2rem;
   border-radius: 12px;
   position: relative;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  
+  /* [原样式] 边框 */
+  /* border: 1px solid rgba(255, 255, 255, 0.1); */
+  
+  /* [TiGER Style] 浅蓝灰色边框 (slate-200) */
+  border: 1px solid #E2E8F0;
+  
+  /* [TiGER Style] 基础阴影 */
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  
   overflow: hidden;
   cursor: pointer;
 }
 
 .contest-card::before {
-  content: '';
+  /* [Disable] 移除原有的径向渐变光效，保持卡片干净 */
+  display: none;
+  
+  /* content: '';
   position: absolute;
   top: 0;
   left: 0;
@@ -358,13 +375,18 @@ const openContest = (contest: Contest) => {
   bottom: 0;
   background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.1), transparent);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease; */
 }
 
 .contest-card:hover {
   transform: translateY(-4px);
-  border-color: var(--primary-color);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  /* border-color: var(--primary-color); */
+  
+  /* [TiGER Style] 悬停时边框色变深 (tiger-400), 或者保持主色 */
+  border-color: #36b2fa;
+  
+  /* [TiGER Style] 悬停阴影加深 (shadow-xl) */
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
 }
 
 .contest-card:hover::before {
@@ -374,12 +396,17 @@ const openContest = (contest: Contest) => {
 .contest-title {
   font-size: 1.5rem;
   margin-bottom: 1rem;
-  color: var(--text-light);
+  /* color: var(--text-light); */
+  /* [TiGER Style] 标题使用深色 (slate-900 / tiger-950) */
+  color: #082f49;
+  
   transition: color 0.3s ease;
 }
 
 .contest-card:hover .contest-title {
-  color: #006996;
+  /* color: #006996; */
+  /* [TiGER Style] 悬停使用核心蓝 (tiger-600) */
+  color: #0284c7;
 }
 
 .time-section {
@@ -387,7 +414,13 @@ const openContest = (contest: Contest) => {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  background: rgba(0, 105, 150, 0.05);
+  
+  /* [原样式] 半透明蓝色底 */
+  /* background: rgba(0, 105, 150, 0.05); */
+  
+  /* [TiGER Style] 非常浅的灰/蓝底 (slate-50 or tiger-50) */
+  background: #f0f7ff;
+  
   padding: 0.75rem;
   border-radius: 8px;
 }
@@ -398,22 +431,34 @@ const openContest = (contest: Contest) => {
 }
 
 .time-label {
-  color: var(--text-light);
+  /* color: var(--text-light); */
+  /* [TiGER Style] 标签使用深灰色 (slate-500) */
+  color: #64748b;
   font-weight: 500;
   width: 50px;
 }
 
 .time-value {
-  color: var(--text-light);
+  /* color: var(--text-light); */
+  /* [TiGER Style] 数值使用次深色 (slate-700) */
+  color: #334155;
 }
 
 .description {
-  color: var(--text-light);
-  opacity: 0.8;
+  /* color: var(--text-light); */
+  /* [TiGER Style] 描述文本使用灰色 (slate-500) */
+  color: #64748b;
+  
+  opacity: 1; /* [Mod] 移除透明度，直接用颜色控制 */
   margin: 1rem 0;
   line-height: 1.5;
   padding: 0.5rem;
-  background: rgba(255, 255, 255, 0.03);
+  
+  /* [原样式] 半透明白底 */
+  /* background: rgba(255, 255, 255, 0.03); */
+  /* [TiGER Style] 移除背景，保持干净，或者极浅灰 */
+  background: transparent;
+  
   border-radius: 4px;
 }
 

@@ -28,7 +28,8 @@
         <span class="menu-icon"></span>
       </button>
       <div class="nav-right">
-        <div class="theme-selector">
+        <!-- 主题切换与调色盘入口：由于需要统一公司 TiGER 风格，暂时隐藏 -->
+        <!-- <div class="theme-selector">
           <button class="theme-toggle" @click="cycleTheme">
             <span v-if="currentTheme === 'dark'">🌞</span>
             <span v-else-if="currentTheme === 'light'">🌙</span>
@@ -37,7 +38,7 @@
           <div v-if="showColorPicker" class="color-picker-dropdown">
             <input type="color" v-model="customColor" @input="applyCustomTheme" />
           </div>
-        </div>
+        </div> -->
 
         <template v-if="!userStore.isAuthenticated">
           <router-link to="/sign-in" class="sign-in">登录</router-link>
@@ -86,7 +87,9 @@ export default defineComponent({
   },
   setup() {
     const appStore = useAppStore()
-    const isLightTheme = ref(localStorage.getItem('theme') === 'light')
+    // [Mod] 强制默认为浅色主题，不再读取本地存储的 'dark'
+    // const isLightTheme = ref(localStorage.getItem('theme') === 'light')
+    const isLightTheme = ref(true)
     const userStore = useUserStore()
     const router = useRouter()
     const showUserMenu = ref(false)
@@ -95,14 +98,17 @@ export default defineComponent({
     const isMobile = ref(false)
     const route = useRoute()
     const emitter = mitt()
-    const currentTheme = ref(localStorage.getItem('theme') || 'dark')
+    // [Mod] 默认当前主题为 light
+    // const currentTheme = ref(localStorage.getItem('theme') || 'dark')
+    const currentTheme = ref('light')
     const customColor = ref('#00ADD8')
     const showColorPicker = ref(false)
 
     const toggleTheme = () => {
-      isLightTheme.value = !isLightTheme.value
-      localStorage.setItem('theme', isLightTheme.value ? 'light' : 'dark')
-      emitter.emit('theme-change', isLightTheme.value)
+      // [Mod] 禁用主题切换，保持浅色
+      // isLightTheme.value = !isLightTheme.value
+      // localStorage.setItem('theme', isLightTheme.value ? 'light' : 'dark')
+      // emitter.emit('theme-change', isLightTheme.value)
     }
 
     const toggleUserMenu = () => {
@@ -198,8 +204,8 @@ export default defineComponent({
     }
 
     const applyCustomTheme = () => {
-      document.body.style.background = `linear-gradient(135deg, ${customColor.value} 0%, #2f495e 100%)`
-      document.body.style.setProperty('--primary-color', customColor.value)
+      // document.body.style.background = `linear-gradient(135deg, ${customColor.value} 0%, #2f495e 100%)`
+      // document.body.style.setProperty('--primary-color', customColor.value)
       localStorage.setItem('customColor', customColor.value)
     }
 
@@ -212,7 +218,8 @@ export default defineComponent({
         }
       } else {
         document.body.style.background = ''
-        document.body.style.setProperty('--primary-color', '#42b983')
+        // document.body.style.setProperty('--primary-color', '#42b983')
+        document.body.style.removeProperty('--primary-color') // 移除 JS 强制覆盖，让 CSS 变量生效
         document.body.className = theme === 'light' ? 'light-theme' : ''
       }
     }
@@ -244,49 +251,89 @@ export default defineComponent({
 
 <style>
 :root {
+    /* 1. 核心品牌色 (Brand Blue) - 用于 Logo、按钮、高亮 */
+    --c50: #f0f7ff;/* 最浅蓝，用于极淡背景 */
+    --c100: #e0f0fe;
+    --c200: #bae2fd;
+    --c300: #7ccbfd;
+    --c400: #36b2fa;
+    --c500: #0ea5e9;
+    --c600: #0284c7;/* [PRIMARY] 核心主色 */
+    --c700: #0369a1;
+    --c800: #075985;
+    --c900: #0c4a6e;/* [DARK BG] 深色背景 */
+    --c950: #082f49;/* [DARK TEXT] 最深文字 */
+    /* 2. 背景中性色 (Slate) - 用于网页整体背景 */
+    --slate-50:  #F8FAFC; 
+    --slate-100: #F1F5F9;
+    --slate-200: #E2E8F0;
+    --slate-300: #CBD5E1; /* 滚动条颜色 */
+    --slate-900: #0F172A;
+
   /* [主色调] Keybase Green: 核心品牌色，用于主要按钮、选中状态和重要强调 */
   /* 对应 UI: 登录/注册按钮背景、导航栏链接悬停、Switch 开关激活状态 */
-  --primary-color: #42b983;
+  /* --primary-color: #42b983; */
+  --primary-color: #0284c7;
 
   /* [深色背景] 用于 Dark Mode 下的全局页面背景 */
-  --bg-dark: #1a1a1a;
+  /* --bg-dark: #1a1a1a; */
+  --bg-dark: #0c4a6e;
 
   /* [浅色背景变量] 注意：此处原定义为绿色(#42b983)，在实际使用中可能作为强调背景 */
   /* 若需纯白背景通常使用内联或 base.css 中的 var(--white) */
-  --bg-light: #42b983;
+  /* --bg-light: #42b983; */
+  --bg-light: #f0f7ff;
 
   /* [浅色文字] 纯白: 用于深色背景上的主要文本 */
   /* 对应 UI: 深色模式下的正文、导航栏链接默认颜色 */
+  /* --text-light: #ffffff; */
   --text-light: #ffffff;
 
   /* [深色文字] 深蓝灰: 用于浅色背景上的主要文本 */
   /* 对应 UI: 浅色模式下的正文、代码块文本 */
-  --text-dark: #2c3e50;
+  /* --text-dark: #2c3e50; */
+  --text-dark: #082f49;
 
   /* [灰色文字] 次要文本颜色 */
   /* 对应 UI: 辅助说明、未选中状态、Placeholders */
-  --text-gray: #8a8a8a;
+  /* --text-gray: #8a8a8a; */
+  --text-gray: #94a3b8;
 
   /* [导航栏背景-深色] 黑色半透明 */
   /* 对应 UI: 顶部导航栏在深色模式下的玻璃拟态背景 */
-  --nav-bg-dark: rgba(0, 0, 0, 0.2);
+  /* --nav-bg-dark: rgba(0, 0, 0, 0.2); */
+  --nav-bg-dark: rgba(12, 74, 110, 0.8);
 
   /* [导航栏背景-浅色] 白色半透明 */
   /* 对应 UI: 顶部导航栏在浅色模式下的玻璃拟态背景 */
-  --nav-bg-light: rgba(255, 255, 255, 0.1);
+  /* --nav-bg-light: rgba(255, 255, 255, 0.1); */
+  --nav-bg-light: rgba(255, 255, 255, 0.95);
 }
 
 body {
+  
   margin: 0;
-  background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%);
-  color: var(--text-light);
+  /* [Deep Dark Background - Deprecated] */
+  /* background: linear-gradient(135deg, #1a1a1a 0%, #2f495e 100%); */
+  
+  /* [TiGER Light Background - Default] */
+  /* 使用浅色背景作为默认值 (源自 TiGER Web "八大核心模块" 部分的背景色) */
+  /* 颜色: bg-slate-50, 即 #F8FAFC */
+  background: var(--slate-50);
+  
+  /* [Dark Text - Default] */
+  /* color: var(--text-light); */
+  color: var(--text-dark);
+  
   transition: all 0.3s ease;
 }
 
-body.light-theme {
+/* [Light Theme Class - Deprecated/Merged] */
+/* 现在的默认 body 已经是浅色样式，因此不再需要单独的 light-theme 类覆盖 */
+/* body.light-theme {
   background: linear-gradient(135deg, #42b983 0%, #2f495e 100%);
   color: var(--text-dark);
-}
+} */
 
 .app-container {
   min-height: 100vh;
@@ -384,7 +431,9 @@ body.light-theme {
 .light-theme .nav-center a,
 .light-theme .sign-in,
 .light-theme .theme-toggle {
-  color: var(--text-light);
+  /* [Fix] 浅色模式下导航栏背景变白，文字必须变黑 */
+  /* color: var(--text-light); */
+  color: var(--text-dark);
 }
 
 .main-content {
@@ -571,6 +620,12 @@ button.dropdown-item {
     padding: 8px;
     z-index: 101;
     border-radius: 8px;
+    /* [Add] 移动端菜单按钮在浅色模式下的颜色适配 */
+    color: var(--text-light);
+  }
+
+  .light-theme .mobile-menu-btn {
+    color: var(--text-dark);
   }
 
   .mobile-menu-btn:hover {

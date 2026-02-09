@@ -1,0 +1,232 @@
+[
+  {
+    "title": "Python的特点",
+    "content": "以下哪个是Python的特点？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "MULTIPLE",
+    "options": {
+      "A": "简洁易读",
+      "B": "静态类型",
+      "C": "动态类型",
+      "D": "强类型"
+    },
+    "correctAnswer": "A,C,D"
+  },
+  {
+    "title": "Java的发明者",
+    "content": "以下哪个是Java语言的发明者？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "比尔·盖茨",
+      "B": "詹姆斯·高斯林",
+      "C": "林纳斯·托瓦兹",
+      "D": "丹尼斯·里奇"
+    },
+    "correctAnswer": "B"
+  },
+  {
+    "title": "C语言的主要特点",
+    "content": "以下哪个是C语言的主要特点？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "面向对象",
+      "B": "结构化",
+      "C": "解释型",
+      "D": "动态类型"
+    },
+    "correctAnswer": "B"
+  },
+  {
+    "title": "HTML的用途",
+    "content": "HTML主要用于？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "网页结构描述",
+      "B": "数据分析",
+      "C": "操作系统开发",
+      "D": "机器学习"
+    },
+    "correctAnswer": "A"
+  },
+  {
+    "title": "JavaScript的特性",
+    "content": "以下哪个是JavaScript的特性？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "MULTIPLE",
+    "options": {
+      "A": "弱类型",
+      "B": "解释执行",
+      "C": "静态类型",
+      "D": "可嵌入HTML"
+    },
+    "correctAnswer": "A,B,D"
+  },
+  {
+    "title": "Go语言的优势",
+    "content": "以下哪个是Go语言的优势？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "MULTIPLE",
+    "options": {
+      "A": "并发支持",
+      "B": "垃圾回收",
+      "C": "动态类型",
+      "D": "编译速度快"
+    },
+    "correctAnswer": "A,B,D"
+  },
+  {
+    "title": "SQL的用途",
+    "content": "SQL主要用于？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "数据库查询",
+      "B": "图像处理",
+      "C": "网络通信",
+      "D": "操作系统开发"
+    },
+    "correctAnswer": "A"
+  },
+  {
+    "title": "Linux的内核作者",
+    "content": "以下哪个是Linux内核的作者？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "比尔·盖茨",
+      "B": "林纳斯·托瓦兹",
+      "C": "乔布斯",
+      "D": "丹尼斯·里奇"
+    },
+    "correctAnswer": "B"
+  },
+  {
+    "title": "CSS的作用",
+    "content": "CSS主要用于？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "SINGLE",
+    "options": {
+      "A": "网页样式设计",
+      "B": "数据库管理",
+      "C": "算法实现",
+      "D": "数据存储"
+    },
+    "correctAnswer": "A"
+  },
+  {
+    "title": "C++的特性",
+    "content": "以下哪个是C++的特性？",
+    "questionType": "CHOICE",
+    "score": 10,
+    "choiceType": "MULTIPLE",
+    "options": {
+      "A": "面向对象",
+      "B": "泛型编程",
+      "C": "垃圾回收",
+      "D": "多继承"
+    },
+    "correctAnswer": "A,B,D"
+  },
+  {
+    "title": "Python之父",
+    "content": "Python语言的创始人是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Guido van Rossum"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "Java的口号",
+    "content": "Java的官方口号是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Write Once, Run Anywhere", "一次编写，到处运行"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "C语言的发明者",
+    "content": "C语言的发明者是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Dennis Ritchie", "丹尼斯·里奇"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "HTML的全称",
+    "content": "HTML的全称是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["HyperText Markup Language"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "JavaScript的作者",
+    "content": "JavaScript的作者是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Brendan Eich"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "Go语言的吉祥物",
+    "content": "Go语言的吉祥物是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Gopher", "地鼠"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "SQL的全称",
+    "content": "SQL的全称是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Structured Query Language"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "Linux的吉祥物",
+    "content": "Linux的吉祥物是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Tux", "企鹅"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "CSS的全称",
+    "content": "CSS的全称是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Cascading Style Sheets"],
+    "caseSensitive": false,
+    "blankCount": 1
+  },
+  {
+    "title": "C++的发明者",
+    "content": "C++的发明者是___",
+    "questionType": "BLANK",
+    "score": 5,
+    "correctAnswers": ["Bjarne Stroustrup", "比雅尼·斯特劳斯特鲁普"],
+    "caseSensitive": false,
+    "blankCount": 1
+  }
+]

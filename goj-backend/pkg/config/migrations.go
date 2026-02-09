@@ -49,6 +49,31 @@ func AutoMigrate() error {
 		}
 	}
 
+	// 添加 question_type 列到 problems 表
+	if !DB.Migrator().HasColumn(&models.Problem{}, "question_type") {
+		if err := DB.Migrator().AddColumn(&models.Problem{}, "question_type"); err != nil {
+			return fmt.Errorf("failed to add question_type column: %v", err)
+		}
+		log.Println("Added question_type column to problems table")
+
+		// 将现有题目的类型设置为 PROGRAM（编程题）
+		if err := DB.Exec("UPDATE problems SET question_type = 'PROGRAM' WHERE question_type IS NULL OR question_type = ''").Error; err != nil {
+			return fmt.Errorf("failed to update existing problems question_type: %v", err)
+		}
+		log.Println("Updated existing problems to PROGRAM type")
+
+		// 根据 exam_questions 表更新题目类型
+		if err := DB.Exec(`
+			UPDATE problems p
+			INNER JOIN exam_questions eq ON p.id = eq.problem_id
+			SET p.question_type = eq.question_type
+		`).Error; err != nil {
+			log.Printf("Warning: failed to sync question_type from exam_questions: %v", err)
+		} else {
+			log.Println("Synced question_type from exam_questions table")
+		}
+	}
+
 	// 创建 discussion_seq 表
 	if err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS discussion_seq (

@@ -32,7 +32,8 @@
               class="problem-item"
               :class="{
                 'active': currentProblemIndex === p.index,
-                'answered': examAnswers[p.id]
+                'answered': examAnswers[p.id],
+                'saving': savingStatus[p.id] === 'saving'
               }"
               @click="navigateToProblem(p.index)"
             >
@@ -51,7 +52,8 @@
               class="problem-item"
               :class="{
                 'active': currentProblemIndex === p.index,
-                'answered': examAnswers[p.id]
+                'answered': examAnswers[p.id],
+                'saving': savingStatus[p.id] === 'saving'
               }"
               @click="navigateToProblem(p.index)"
             >
@@ -71,7 +73,8 @@
               :class="{
                 'active': currentProblemIndex === p.index,
                 'accepted': p.status === 'accepted',
-                'attempted': p.status === 'attempted'
+                'attempted': p.status === 'attempted',
+                'saving': savingStatus[p.id] === 'saving'
               }"
               @click="navigateToProblem(p.index)"
             >
@@ -131,9 +134,6 @@
             </div>
           </div>
 
-          <div class="answer-actions">
-            <el-button @click="submitExamAnswer" type="primary">保存答案</el-button>
-          </div>
         </div>
 
         <!-- 填空题界面 -->
@@ -156,9 +156,6 @@
             />
           </div>
 
-          <div class="answer-actions">
-            <el-button @click="submitExamAnswer" type="primary">保存答案</el-button>
-          </div>
         </div>
 
         <!-- 编程题界面 -->
@@ -354,11 +351,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted, watch, inject, type Ref } from 'vue'
+import { ref, onMounted, computed, onUnmounted, watch, inject, nextTick, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { marked } from 'marked'
 import { useUserStore } from '@/stores/modules/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
 import * as monaco from 'monaco-editor'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
@@ -407,6 +404,11 @@ const currentProblemIndex = ref(0)
 
 // 考试答案存储（选择题和填空题）
 const examAnswers = ref<Record<string, string>>({})
+// 保存状态
+const savingStatus = ref<Record<string, 'saving' | 'saved' | 'error'>>({})
+
+// 题目详情缓存（避免切换题目时重复请求）
+const problemDetailsCache = ref<Record<string, any>>({})
 
 // 当前题目
 const problem = ref({
@@ -517,30 +519,66 @@ const toggleOption = (key: string) => {
       selectedChoices.value.push(key)
     }
   }
+  
+  // 自动保存选择题答案
+  if (selectedChoices.value.length > 0) {
+    const answer = selectedChoices.value.sort().join(',')
+    autoSaveAnswer(answer)
+  }
 }
 
-// 提交选择题/填空题答案
-const submitExamAnswer = () => {
-  let answer = ''
-  if (problem.value.questionType === 'CHOICE') {
-    if (selectedChoices.value.length === 0) {
-      ElMessage.warning('请选择答案')
-      return
-    }
-    answer = selectedChoices.value.sort().join(',')
-  } else if (problem.value.questionType === 'BLANK') {
-    if (!blankAnswer.value.trim()) {
-      ElMessage.warning('请输入答案')
-      return
-    }
-    answer = blankAnswer.value.trim()
-  }
+// 自动保存答案（无需用户手动点击）
+const autoSaveAnswer = async (answer: string) => {
+  const problemId = problem.value.id
   
   // 保存答案到本地
-  examAnswers.value[problem.value.id] = answer
-  ElMessage.success('答案已保存')
+  examAnswers.value[problemId] = answer
   
-  // TODO: 后续可以调用API保存到后端
+  // 标记为保存中
+  savingStatus.value[problemId] = 'saving'
+  
+  // 实时保存到后端
+  try {
+    const response = await fetch('/api/submit', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userStore.token}`,
+      },
+      body: JSON.stringify({
+        problemId: problemId,
+        contestId: contestId,
+        userAnswer: answer,
+      }),
+    })
+
+    if (response.ok) {
+      savingStatus.value[problemId] = 'saved'
+      // 3秒后清除保存状态提示
+      setTimeout(() => {
+        if (savingStatus.value[problemId] === 'saved') {
+          delete savingStatus.value[problemId]
+        }
+      }, 3000)
+    } else {
+      savingStatus.value[problemId] = 'error'
+      const data = await response.json()
+      ElMessage.warning(data.message || '保存失败，答案暂存本地')
+    }
+  } catch (error) {
+    console.error('保存答案失败:', error)
+    savingStatus.value[problemId] = 'error'
+    ElMessage.warning('保存失败，答案暂存本地')
+  }
+}
+
+// Debounce工具函数
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+const debouncedSave = (answer: string, delay = 1000) => {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    autoSaveAnswer(answer)
+  }, delay)
 }
 
 // 题目导航
@@ -621,32 +659,115 @@ const fetchContestInfo = async () => {
 // 交卷
 const handleFinishContest = async () => {
   try {
-    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题。', '提示', {
+    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题，系统将自动判题。', '提示', {
       type: 'warning',
       confirmButtonText: '确定交卷',
       cancelButtonText: '取消'
     })
     
-    const response = await fetch(`/api/contests/${contestId}/finish`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${userStore.token}`,
-      }
+    const loading = ElLoading.service({
+      lock: true,
+      text: '正在提交答案并判题...',
+      background: 'rgba(0, 0, 0, 0.7)'
     })
-    const data = await response.json()
-    if (data.code === 200) {
-      ElMessage.success('交卷成功')
-      router.push(`/contest/${contestId}`)
-    } else {
-      ElMessage.error(data.message || '交卷失败')
+
+    try {
+      // 1. 批量提交所有本地答案（以防有些答案未保存）
+      const answers = Object.keys(examAnswers.value).map(problemId => ({
+        problemId,
+        userAnswer: examAnswers.value[problemId]
+      })).filter(a => a.userAnswer) // 过滤空答案
+
+      if (answers.length > 0) {
+        await fetch(`/api/contests/${contestId}/answers/batch`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${userStore.token}`,
+          },
+          body: JSON.stringify({ answers })
+        })
+      }
+
+      // 2. 交卷（会自动触发判题）
+      const response = await fetch(`/api/contests/${contestId}/finish`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${userStore.token}`,
+        }
+      })
+      
+      const data = await response.json()
+      
+      loading.close()
+
+      if (data.code === 200) {
+        const resultInfo = data.data.judgedCount 
+          ? `已判题 ${data.data.judgedCount} 道题目，总分：${data.data.totalScore}`
+          : ''
+        
+        ElMessage.success({
+          message: `交卷成功！${resultInfo}`,
+          duration: 3000
+        })
+        
+        // 清空本地答案
+        examAnswers.value = {}
+        
+        // 跳转到考试详情页
+        setTimeout(() => {
+          router.push(`/contest/${contestId}`)
+        }, 1000)
+      } else {
+        ElMessage.error(data.message || '交卷失败')
+      }
+    } catch (err) {
+      loading.close()
+      console.error('交卷失败:', err)
+      ElMessage.error('交卷失败，请重试')
     }
   } catch (err) {
     // 用户取消
   }
 }
 
+// 预加载所有题目详情（后台静默缓存）
+const preloadAllProblemDetails = async () => {
+  if (allProblems.value.length === 0) return
+  
+  console.log(`[Preload] Starting to preload ${allProblems.value.length} problems...`)
+  
+  // 并发请求所有题目详情
+  const fetchPromises = allProblems.value.map(async (p: any) => {
+    try {
+      const response = await fetch(`/api/contests/problem/${contestId}/${p.id}`, {
+        headers: {
+          Authorization: `Bearer ${userStore.token}`,
+          'Content-Type': 'application/json',
+        },
+      })
+      
+      if (response.ok) {
+        const result = await response.json()
+        if (result.code === 200) {
+          // 缓存题目详情
+          problemDetailsCache.value[p.id] = {
+            ...result.data,
+            status: result.data.status || 'unattempted',
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`[Preload] Failed to preload problem ${p.id}:`, error)
+    }
+  })
+  
+  await Promise.all(fetchPromises)
+  console.log('[Preload] All problems preloaded successfully')
+}
+
 // 获取所有题目列表
-const fetchProblems = async () => {
+const fetchProblems = async (shouldFetchDetail = true) => {
   try {
     const response = await fetch(`/api/contests/problems/${contestId}`, {
       headers: {
@@ -662,15 +783,18 @@ const fetchProblems = async () => {
     if (data.code === 200) {
       allProblems.value = data.data.problems || []
       
-      // 找到当前题目索引
-      const index = problemIndex.charCodeAt(0) - 65
-      currentProblemIndex.value = index
-      
-      if (index >= 0 && index < allProblems.value.length) {
-        const problemId = allProblems.value[index].id
-        await fetchProblemDetail(problemId)
-      } else {
-        throw new Error('题目不存在')
+      // 只在需要时获取当前题目详情（初次加载时）
+      if (shouldFetchDetail) {
+        // 找到当前题目索引
+        const index = problemIndex.charCodeAt(0) - 65
+        currentProblemIndex.value = index
+        
+        if (index >= 0 && index < allProblems.value.length) {
+          const problemId = allProblems.value[index].id
+          await fetchProblemDetail(problemId)
+        } else {
+          throw new Error('题目不存在')
+        }
       }
     } else {
       throw new Error(data.message)
@@ -681,8 +805,32 @@ const fetchProblems = async () => {
   }
 }
 
-// 获取题目详情
-const fetchProblemDetail = async (problemId: string) => {
+// 获取用户已保存的答案（用于页面刷新后恢复）
+const fetchUserAnswers = async () => {
+  try {
+    const response = await fetch(`/api/contests/${contestId}/answers`, {
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+
+    if (response.ok) {
+      const result = await response.json()
+      if (result.code === 200) {
+        // 将后端返回的答案恢复到本地状态
+        examAnswers.value = result.data || {}
+        console.log('[FetchUserAnswers] Restored answers:', examAnswers.value)
+      }
+    }
+  } catch (error) {
+    console.error('获取用户答案失败:', error)
+    // 静默失败，不影响用户体验
+  }
+}
+
+// 获取题目详情（带缓存优化）
+const fetchProblemDetail = async (problemId: string, forceRefresh = false) => {
   try {
     if (!userStore.token) {
       ElMessage.error('未登录或 token 已过期')
@@ -690,6 +838,18 @@ const fetchProblemDetail = async (problemId: string) => {
       return
     }
 
+    // 检查缓存（如果不是强制刷新）
+    if (!forceRefresh && problemDetailsCache.value[problemId]) {
+      console.log('[Cache] Using cached problem details for', problemId)
+      problem.value = problemDetailsCache.value[problemId]
+      
+      // 直接使用缓存数据，恢复对应题型的状态
+      loadProblemUI()
+      loading.value = false
+      return
+    }
+
+    // 从服务器获取
     const response = await fetch(`/api/contests/problem/${contestId}/${problemId}`, {
       headers: {
         Authorization: `Bearer ${userStore.token}`,
@@ -713,29 +873,13 @@ const fetchProblemDetail = async (problemId: string) => {
         ...result.data,
         status: result.data.status || 'unattempted',
       }
+      
+      // 缓存题目详情
+      problemDetailsCache.value[problemId] = problem.value
+      console.log('[Cache] Cached problem details for', problemId)
 
-      // 根据题型初始化答案
-      if (problem.value.questionType === 'CHOICE') {
-        // 如果已有保存的答案，恢复它
-        if (examAnswers.value[problem.value.id]) {
-          selectedChoices.value = examAnswers.value[problem.value.id].split(',')
-        } else {
-          selectedChoices.value = []
-        }
-      } else if (problem.value.questionType === 'BLANK') {
-        blankAnswer.value = examAnswers.value[problem.value.id] || ''
-      } else {
-        // 编程题
-        if (problem.value.languages.length > 0) {
-          selectedLanguage.value = 'cpp'
-        }
-        // 初始化Monaco编辑器（延迟到DOM更新后）
-        setTimeout(() => {
-          if (!editor && editorContainer.value) {
-            initEditor()
-          }
-        }, 100)
-      }
+      // 加载UI
+      loadProblemUI()
     } else {
       throw new Error(result.message)
     }
@@ -744,6 +888,39 @@ const fetchProblemDetail = async (problemId: string) => {
     ElMessage.error(error instanceof Error ? error.message : '获取题目失败')
   } finally {
     loading.value = false
+  }
+}
+
+// 根据题型加载UI（抽取公共逻辑）
+const loadProblemUI = () => {
+  if (problem.value.questionType === 'CHOICE') {
+    // 选择题：恢复答案
+    if (examAnswers.value[problem.value.id]) {
+      selectedChoices.value = examAnswers.value[problem.value.id].split(',')
+    } else {
+      selectedChoices.value = []
+    }
+  } else if (problem.value.questionType === 'BLANK') {
+    // 填空题：恢复答案
+    blankAnswer.value = examAnswers.value[problem.value.id] || ''
+  } else {
+    // 编程题：初始化语言和编辑器
+    if (problem.value.languages.length > 0 && !selectedLanguage.value) {
+      selectedLanguage.value = 'cpp'
+    }
+    // 初始化或更新Monaco编辑器
+    nextTick(() => {
+      if (editorContainer.value) {
+        if (editor) {
+          // 编辑器已存在，更新内容和语言
+          editor.setValue(code.value || '')
+          monaco.editor.setModelLanguage(editor.getModel()!, selectedLanguage.value)
+        } else {
+          // 首次创建编辑器
+          initEditor()
+        }
+      }
+    })
   }
 }
 
@@ -800,64 +977,42 @@ const handleSubmit = async () => {
 
     const result = await response.json()
     if (result.code === 200) {
-      ElMessage.success('提交成功，正在评测...')
-      // 开始轮询获取提交结果
-      pollSubmissionResult(result.data.id)
-      // 刷新题目状态
-      await fetchProblems()
+      // 后端已经等待评测完成，直接使用返回的结果
+      const submission = result.data
+      
+      // 显示结果
+      submissionResult.value = submission
+      
+      // 更新题目列表中对应题目的状态
+      const problemIndex = allProblems.value.findIndex(p => p.id === problem.value.id)
+      if (problemIndex !== -1) {
+        const newStatus = submission.status === 'Accepted' ? 'accepted' : 'attempted'
+        allProblems.value[problemIndex].status = newStatus
+        
+        // 同时更新缓存中的状态
+        if (problemDetailsCache.value[problem.value.id]) {
+          problemDetailsCache.value[problem.value.id].status = newStatus
+        }
+        
+        if (submission.status === 'Accepted') {
+          ElMessage.success('评测完成：通过！')
+        } else if (submission.status === 'Judging' || submission.status === 'Pending') {
+          ElMessage.info('提交成功，评测中...')
+        } else {
+          ElMessage.warning(`评测完成：${getStatusText(submission.status)}`)
+        }
+      }
+      
+      // 刷新题目状态（只更新列表，不重新获取当前题目详情）
+      await fetchProblems(false)
     } else {
       throw new Error(result.message)
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '提交失败')
+  } finally {
     isSubmitting.value = false
   }
-}
-
-// 轮询获取提交结果
-const pollSubmissionResult = async (submissionId: string) => {
-  const maxAttempts = 30 // 最多轮询30次（30秒）
-  let attempts = 0
-
-  const poll = async () => {
-    try {
-      const response = await fetch(`/api/submission/${submissionId}`, {
-        headers: {
-          Authorization: `Bearer ${userStore.token}`,
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error('获取提交结果失败')
-      }
-
-      const result = await response.json()
-      if (result.code === 200) {
-        const submission = result.data
-        
-        // 如果评测完成（状态不是Pending或Judging）
-        if (submission.status !== 'Pending' && submission.status !== 'Judging') {
-          submissionResult.value = submission
-          isSubmitting.value = false
-          return
-        }
-
-        // 继续轮询
-        attempts++
-        if (attempts < maxAttempts) {
-          setTimeout(poll, 1000) // 1秒后再次轮询
-        } else {
-          ElMessage.warning('评测超时，请稍后查看提交记录')
-          isSubmitting.value = false
-        }
-      }
-    } catch (error) {
-      ElMessage.error('获取提交结果失败')
-      isSubmitting.value = false
-    }
-  }
-
-  poll()
 }
 
 // 运行测试样例
@@ -980,34 +1135,52 @@ let editor: monaco.editor.IStandaloneCodeEditor
 const isLightTheme = inject('isLightTheme') as Ref<boolean>
 
 const initEditor = () => {
-  if (!editorContainer.value) return
+  if (!editorContainer.value) {
+    console.warn('[Editor] Container not ready')
+    return
+  }
 
-  editor = monaco.editor.create(editorContainer.value, {
-    value: code.value,
-    language: selectedLanguage.value,
-    theme: 'vs-dark',
-    automaticLayout: true,
-    minimap: { enabled: false },
-    fontSize: 14,
-    tabSize: 4,
-    scrollBeyondLastLine: false,
-    suggestOnTriggerCharacters: true,
-    formatOnType: true,
-    formatOnPaste: true,
-  })
+  try {
+    editor = monaco.editor.create(editorContainer.value, {
+      value: code.value || '',
+      language: selectedLanguage.value,
+      theme: 'vs-dark',
+      automaticLayout: true,
+      minimap: { enabled: false },
+      fontSize: 14,
+      tabSize: 4,
+      scrollBeyondLastLine: false,
+      suggestOnTriggerCharacters: true,
+      formatOnType: true,
+      formatOnPaste: true,
+    })
 
-  editor.onDidChangeModelContent(() => {
-    code.value = editor.getValue()
-  })
+    editor.onDidChangeModelContent(() => {
+      code.value = editor.getValue()
+    })
 
-  watch(selectedLanguage, (newLang: string) => {
-    monaco.editor.setModelLanguage(editor.getModel()!, newLang)
-  })
+    watch(selectedLanguage, (newLang: string) => {
+      if (editor && editor.getModel()) {
+        monaco.editor.setModelLanguage(editor.getModel()!, newLang)
+      }
+    })
 
-  watch(isLightTheme, () => {
-    monaco.editor.setTheme('vs-dark')
-  })
+    watch(isLightTheme, () => {
+      monaco.editor.setTheme('vs-dark')
+    })
+    
+    console.log('[Editor] Initialized successfully')
+  } catch (error) {
+    console.error('[Editor] Initialization failed:', error)
+  }
 }
+
+// 监听填空题答案变化，自动保存
+watch(blankAnswer, (newAnswer) => {
+  if (problem.value.questionType === 'BLANK' && newAnswer.trim()) {
+    debouncedSave(newAnswer.trim())
+  }
+})
 
 // 工具函数
 const getDifficultyLabel = (level: number) => {
@@ -1039,7 +1212,14 @@ onMounted(async () => {
     return
   }
   
+  // 并行获取考试信息和题目列表
   await Promise.all([fetchContestInfo(), fetchProblems()])
+  
+  // 获取用户已保存的答案
+  await fetchUserAnswers()
+  
+  // 后台预加载所有题目详情（不阻塞当前页面显示）
+  preloadAllProblemDetails()
 })
 
 onUnmounted(() => {
@@ -1051,15 +1231,25 @@ onUnmounted(() => {
   }
 })
 
-// 监听路由变化
+// 监听路由变化（优化：减少不必要的loading状态）
 watch(() => route.params.problemIndex, async (newIndex: any) => {
   if (newIndex && typeof newIndex === 'string') {
-    loading.value = true
     const index = newIndex.charCodeAt(0) - 65
     currentProblemIndex.value = index
     
+    // 清理提交状态
+    submissionResult.value = null
+    resultPanelExpanded.value = false
+    activeTab.value = 'submit'
+    
     if (index >= 0 && index < allProblems.value.length) {
       const problemId = allProblems.value[index].id
+      
+      // 检查是否有缓存，只在无缓存时显示loading
+      if (!problemDetailsCache.value[problemId]) {
+        loading.value = true
+      }
+      
       await fetchProblemDetail(problemId)
     }
   }
@@ -1196,6 +1386,22 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
 .problem-item.answered {
   background: #e3f2fd;
   border-color: #2196f3;
+}
+
+.problem-item.saving {
+  background: #fff3e0;
+  border-color: #ff9800;
+  position: relative;
+}
+
+.problem-item.saving::after {
+  content: '保存中...';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: #ff9800;
 }
 
 .problem-item.accepted {

@@ -205,12 +205,75 @@ func CreateSubmission(c *gin.Context) {
 
 	log.Printf("[Submission] Successfully sent task to judge queue")
 
-	// 返回提交ID
+	// 等待评测完成（简单方案：轮询数据库）
+	maxAttempts := 60 // 最多等待60秒
+	for attempts := 0; attempts < maxAttempts; attempts++ {
+		// 每次等待1秒
+		time.Sleep(1 * time.Second)
+
+		// 重新查询提交记录状态
+		var currentSubmission models.Submission
+		if err := config.DB.First(&currentSubmission, submission.ID).Error; err != nil {
+			log.Printf("[Submission] Failed to query submission status: %v", err)
+			continue
+		}
+
+		// 如果评测完成（状态不是Pending或Compiling或Running）
+		if currentSubmission.Status != types.StatusPending &&
+			currentSubmission.Status != types.StatusCompiling &&
+			currentSubmission.Status != types.StatusRunning {
+			log.Printf("[Submission] Judge completed with status: %s", currentSubmission.Status)
+
+			// 构造完整的返回数据（包含测试用例详情）
+			response := gin.H{
+				"id":           currentSubmission.ID,
+				"status":       currentSubmission.Status,
+				"timeUsed":     currentSubmission.TimeUsed,
+				"memoryUsed":   currentSubmission.MemoryUsed,
+				"errorInfo":    currentSubmission.ErrorInfo,
+				"testcases":    []gin.H{},
+				"compileError": "",
+			}
+
+			// 解析测试用例结果
+			if currentSubmission.TestCaseResults != "" {
+				var results []types.TestCaseResult
+				if err := json.Unmarshal([]byte(currentSubmission.TestCaseResults), &results); err == nil {
+					testcases := make([]gin.H, len(results))
+					for i, tc := range results {
+						testcases[i] = gin.H{
+							"id":     i + 1,
+							"status": tc.Status,
+							"time":   tc.TimeUsed,
+							"memory": tc.MemoryUsed,
+						}
+					}
+					response["testcases"] = testcases
+				}
+			}
+
+			// 如果有编译错误
+			if currentSubmission.ErrorInfo != "" && currentSubmission.Status == types.StatusCompileError {
+				response["compileError"] = currentSubmission.ErrorInfo
+			}
+
+			c.JSON(http.StatusOK, gin.H{
+				"code":    200,
+				"message": "提交成功",
+				"data":    response,
+			})
+			return
+		}
+	}
+
+	// 超时：评测未在60秒内完成
+	log.Printf("[Submission] Judge timeout after 60 seconds")
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,
-		"message": "提交成功",
+		"message": "提交成功，评测中...",
 		"data": gin.H{
-			"id": submission.ID,
+			"id":     submission.ID,
+			"status": types.StatusPending,
 		},
 	})
 }

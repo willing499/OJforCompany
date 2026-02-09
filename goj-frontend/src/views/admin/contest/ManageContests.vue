@@ -51,11 +51,19 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="380" fixed="right">
           <template #default="{ row }">
             <el-button-group>
               <el-button type="primary" size="small" @click="handleEdit(row)">
                 编辑
+              </el-button>
+              <el-button 
+                type="success" 
+                size="small" 
+                @click="handleClone(row)"
+                :loading="cloning === row.id"
+              >
+                克隆
               </el-button>
               <el-button 
                 v-if="row.role === 'private'"
@@ -187,6 +195,7 @@ const pageSize = ref(20)
 const total = ref(0)
 const searchQuery = ref('')
 const deleting = ref(false)
+const cloning = ref<number | null>(null)
 const updatingRating = ref<number | null>(null)
 const ratingDialogVisible = ref(false)
 const selectedRankType = ref('acm')
@@ -276,6 +285,54 @@ const getStatusText = (status: string) => {
 // 编辑比赛
 const handleEdit = (row: Contest) => {
   router.push(`/admin/contest/edit/${row.id}`)
+}
+
+// 克隆比赛
+const handleClone = async (row: Contest) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要克隆比赛 "${row.title}" 吗？将创建一个包含相同配置和题目的新比赛。`,
+      '确认克隆',
+      {
+        confirmButtonText: '克隆',
+        cancelButtonText: '取消',
+        type: 'info',
+      }
+    )
+
+    cloning.value = row.id
+    const response = await fetch(`/api/contests/${row.id}/clone`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error('克隆比赛失败')
+    }
+
+    const data = await response.json()
+    if (data.code === 200) {
+      ElMessage.success({
+        message: `克隆成功！新比赛: ${data.data.title}`,
+        duration: 3000,
+      })
+      // 刷新列表
+      fetchContests()
+      // 可选：跳转到新比赛的编辑页面
+      // router.push(`/admin/contest/edit/${data.data.id}`)
+    } else {
+      throw new Error(data.message)
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error instanceof Error ? error.message : '克隆比赛失败')
+    }
+  } finally {
+    cloning.value = null
+  }
 }
 
 // 删除比赛

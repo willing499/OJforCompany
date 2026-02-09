@@ -22,10 +22,11 @@ type Problem struct {
 	Source          string `json:"source" gorm:"type:varchar(100)"`             // 题目来源
 	// 以上部分可弃用
 
-	Languages   string `json:"languages" gorm:"type:varchar(100)"`               // 支持的编程语言,如 "c,cpp,java,python"
-	TimeLimit   int64  `json:"timeLimit" gorm:"type:int;not null;default:1000"`  // 时间限制,单位ms
-	MemoryLimit int64  `json:"memoryLimit" gorm:"type:int;not null;default:128"` // 内存限制,单位MB
-	UseSPJ      bool   `json:"useSPJ" gorm:"type:tinyint;not null;default:0"`    // 是否使用SPJ
+	QuestionType string `json:"questionType" gorm:"type:varchar(20);default:'PROGRAM'"` // 题目类型: PROGRAM, CHOICE, BLANK
+	Languages    string `json:"languages" gorm:"type:varchar(100)"`                     // 支持的编程语言,如 "c,cpp,java,python"
+	TimeLimit    int64  `json:"timeLimit" gorm:"type:int;not null;default:1000"`        // 时间限制,单位ms
+	MemoryLimit  int64  `json:"memoryLimit" gorm:"type:int;not null;default:128"`       // 内存限制,单位MB
+	UseSPJ       bool   `json:"useSPJ" gorm:"type:tinyint;not null;default:0"`          // 是否使用SPJ
 }
 
 func (Problem) TableName() string {

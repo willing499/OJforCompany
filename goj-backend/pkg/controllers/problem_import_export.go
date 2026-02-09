@@ -205,17 +205,18 @@ func importProblemFromDir(tx *gorm.DB, dir string, importedCount *int) error {
 	}
 
 	var problemInfo struct {
-		ID          string   `json:"id"`
-		Title       string   `json:"title"`
-		Content     string   `json:"content"`
-		Tags        []string `json:"tags"`
-		Languages   []string `json:"languages"`
-		Source      string   `json:"source"`
-		Role        string   `json:"role"`
-		Difficulty  int      `json:"difficulty"`
-		TimeLimit   int      `json:"timeLimit"`
-		MemoryLimit int      `json:"memoryLimit"`
-		UseSPJ      bool     `json:"useSPJ"`
+		ID           string   `json:"id"`
+		Title        string   `json:"title"`
+		Content      string   `json:"content"`
+		Tags         []string `json:"tags"`
+		Languages    []string `json:"languages"`
+		Source       string   `json:"source"`
+		Role         string   `json:"role"`
+		Difficulty   int      `json:"difficulty"`
+		TimeLimit    int      `json:"timeLimit"`
+		MemoryLimit  int      `json:"memoryLimit"`
+		UseSPJ       bool     `json:"useSPJ"`
+		QuestionType string   `json:"questionType"` // PROGRAM, CHOICE, BLANK
 	}
 
 	if err := json.Unmarshal(jsonData, &problemInfo); err != nil {
@@ -246,18 +247,25 @@ func importProblemFromDir(tx *gorm.DB, dir string, importedCount *int) error {
 
 	newProblemID := fmt.Sprintf("%05d", seq.ID)
 
+	// 设置默认题目类型
+	questionType := problemInfo.QuestionType
+	if questionType == "" {
+		questionType = "PROGRAM" // 默认为编程题
+	}
+
 	// 创建题目记录
 	problem := models.Problem{
-		ID:          newProblemID,
-		Title:       problemInfo.Title,
-		Difficulty:  problemInfo.Difficulty,
-		Role:        problemInfo.Role,
-		Tag:         strings.Join(problemInfo.Tags, ","),
-		Source:      problemInfo.Source,
-		Languages:   strings.Join(problemInfo.Languages, ","),
-		TimeLimit:   int64(problemInfo.TimeLimit),
-		MemoryLimit: int64(problemInfo.MemoryLimit),
-		UseSPJ:      problemInfo.UseSPJ,
+		ID:           newProblemID,
+		Title:        problemInfo.Title,
+		Difficulty:   problemInfo.Difficulty,
+		Role:         problemInfo.Role,
+		Tag:          strings.Join(problemInfo.Tags, ","),
+		Source:       problemInfo.Source,
+		QuestionType: questionType,
+		Languages:    strings.Join(problemInfo.Languages, ","),
+		TimeLimit:    int64(problemInfo.TimeLimit),
+		MemoryLimit:  int64(problemInfo.MemoryLimit),
+		UseSPJ:       problemInfo.UseSPJ,
 	}
 
 	// 保存到数据库

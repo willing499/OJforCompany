@@ -1082,7 +1082,7 @@ func BatchDeleteProblemData(c *gin.Context) {
 
 // GetContestProblem 获取比赛题目详情
 func GetContestProblem(c *gin.Context) {
-	contestID := c.Param("contestId")
+	contestID := c.Param("id")
 	problemID := c.Param("problemId")
 
 	// 检查比赛是否存在
@@ -1272,7 +1272,7 @@ func GetContestProblem(c *gin.Context) {
 
 // GetContestProblems 获取比赛的所有题目
 func GetContestProblems(c *gin.Context) {
-	contestID := c.Param("contestId")
+	contestID := c.Param("id")
 
 	// 获取用户ID（如果已登录）
 	var userID uint

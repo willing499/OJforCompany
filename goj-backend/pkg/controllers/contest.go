@@ -2,7 +2,9 @@ package controllers
 
 import (
 	"fmt"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -340,17 +342,56 @@ func FinishContest(c *gin.Context) {
 
 	// 4. 如果已经交卷
 	if cu.Status == "submitted" {
-		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "已交卷"})
+		c.JSON(http.StatusOK, gin.H{
+			"code":    200,
+			"message": "已交卷",
+			"data": gin.H{
+				"alreadySubmitted": true,
+			},
+		})
 		return
 	}
 
-	// 5. 更新状态为 submitted
-	if err := config.DB.Model(&cu).Update("status", "submitted").Error; err != nil {
+	// 5. 转换contestID为uint
+	contestIDUint, err := strconv.ParseUint(contestID, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "考试ID格式错误"})
+		return
+	}
+
+	// 6. 自动判题选择题和填空题
+	judgeCount, err := JudgeUserExamAnswers(uint(contestIDUint), userID)
+	if err != nil {
+		log.Printf("[FinishContest] Failed to judge answers: %v", err)
+		// 判题失败不影响交卷
+	} else {
+		log.Printf("[FinishContest] Judged %d answers for user %d", judgeCount, userID)
+	}
+
+	// 7. 更新状态为 submitted
+	if err := config.DB.Model(&cu).Updates(map[string]interface{}{
+		"status":      "submitted",
+		"submit_time": time.Now(),
+	}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "交卷失败"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "交卷成功"})
+	// 8. 获取判题结果统计
+	var totalScore int
+	config.DB.Model(&models.UserExamAnswer{}).
+		Where("exam_id = ? AND user_id = ?", uint(contestIDUint), userID).
+		Select("COALESCE(SUM(score), 0)").
+		Scan(&totalScore)
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "交卷成功",
+		"data": gin.H{
+			"judgedCount": judgeCount,
+			"totalScore":  totalScore,
+		},
+	})
 }
 
 // EnterContest 候选人进入考试
@@ -410,6 +451,113 @@ func EnterContest(c *gin.Context) {
 		"data": gin.H{
 			"status":           "running",
 			"first_login_time": cu.FirstLoginTime,
+		},
+	})
+}
+
+// CloneContest 克隆比赛
+func CloneContest(c *gin.Context) {
+	sourceContestID := c.Param("id")
+
+	// 获取源比赛信息
+	var sourceContest models.Contest
+	if err := config.DB.First(&sourceContest, "id = ?", sourceContestID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    404,
+			"message": "源比赛不存在",
+			"data":    nil,
+		})
+		return
+	}
+
+	// 开启事务
+	tx := config.DB.Begin()
+	if tx.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "克隆比赛失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	// 获取新的比赛ID
+	var seq struct {
+		ID uint
+	}
+
+	// 创建序列表（如果不存在）
+	tx.Exec(`
+		CREATE TABLE IF NOT EXISTS contest_seq (
+			id INT NOT NULL AUTO_INCREMENT PRIMARY KEY
+		) AUTO_INCREMENT = 10001
+	`)
+
+	// 插入新记录获取ID
+	if err := tx.Exec("INSERT INTO contest_seq VALUES (NULL)").Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "生成比赛ID失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	// 获取生成的ID
+	if err := tx.Raw("SELECT LAST_INSERT_ID() as id").Scan(&seq).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "获取比赛ID失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	newContestID := fmt.Sprintf("%05d", seq.ID)
+
+	// 创建克隆的比赛记录
+	now := time.Now()
+	clonedContest := models.Contest{
+		ID:          newContestID,
+		Title:       sourceContest.Title + " (副本)",
+		Description: sourceContest.Description,
+		StartTime:   now,                     // 使用当前时间作为开始时间
+		EndTime:     now.Add(24 * time.Hour), // 默认结束时间为24小时后
+		Role:        sourceContest.Role,
+		Problems:    sourceContest.Problems,
+		Duration:    sourceContest.Duration,
+	}
+
+	if err := tx.Create(&clonedContest).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "保存克隆比赛失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	// 提交事务
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "提交事务失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	log.Printf("[CloneContest] Successfully cloned contest %s to %s", sourceContestID, newContestID)
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "克隆成功",
+		"data": gin.H{
+			"id":    newContestID,
+			"title": clonedContest.Title,
 		},
 	})
 }

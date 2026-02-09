@@ -96,17 +96,21 @@ func SetupRoutes(r *gin.Engine) {
 		protected.GET("/problems/:id", controllers.GetProblemDetail)
 
 		// 考试相关路由
-		protected.GET("/exam/:contestId/answers", controllers.GetExamAnswers)  // 获取考试答案
-		protected.POST("/exam/:contestId/judge", controllers.JudgeExamAnswers) // 判题（考试结束时）
+		protected.GET("/exam/:id/answers", controllers.GetExamAnswers)                // 获取考试答案
+		protected.POST("/exam/:id/judge", controllers.JudgeExamAnswers)               // 判题（考试结束时）
+		protected.POST("/contests/:id/answers/batch", controllers.BatchSubmitAnswers) // 批量提交答案
+		protected.GET("/contests/:id/answers", controllers.GetUserAnswers)            // 获取用户已保存答案
+		protected.GET("/contests/:id/results", controllers.GetContestResults)         // 获取判题结果
 
 		// 比赛相关路由
 		protected.GET("/contests", controllers.GetContests)
 		protected.POST("/contests", middleware.AdminRequired(), controllers.CreateContest)
 		protected.POST("/contests/:id/enter", controllers.EnterContest)   // 新增：进入考试
 		protected.POST("/contests/:id/finish", controllers.FinishContest) // 新增：交卷
-		protected.GET("/contests/problems/:contestId", controllers.GetContestProblems)
-		protected.GET("/contests/problem/:contestId/:problemId", controllers.GetContestProblem)
+		protected.GET("/contests/problems/:id", controllers.GetContestProblems)
+		protected.GET("/contests/problem/:id/:problemId", controllers.GetContestProblem)
 		protected.PUT("/contests/:id", middleware.AdminRequired(), controllers.UpdateContest)
+		protected.POST("/contests/:id/clone", middleware.AdminRequired(), controllers.CloneContest)
 		protected.DELETE("/contests/:id", middleware.AdminRequired(), controllers.DeleteContest)
 		protected.GET("/contests/:id/rank", controllers.GetContestRank)
 		protected.GET("/contests/:id", controllers.GetContest)

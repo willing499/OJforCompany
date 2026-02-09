@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,62 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// sortProblemsByDifficultyAndID 按类型、难度和ID排序题目列表
+// 第一关键字：题目类型（CHOICE < BLANK < PROGRAM）
+// 第二关键字：难度
+// 第三关键字：题目ID
+func sortProblemsByDifficultyAndID(problemIDs []string) ([]string, error) {
+	if len(problemIDs) == 0 {
+		return problemIDs, nil
+	}
+
+	// 获取题目详情
+	var problems []models.Problem
+	if err := config.DB.Where("id IN ?", problemIDs).Find(&problems).Error; err != nil {
+		return nil, err
+	}
+
+	// 创建ID到Problem的映射
+	problemMap := make(map[string]models.Problem)
+	for _, p := range problems {
+		problemMap[p.ID] = p
+	}
+
+	// 类型排序权重（CHOICE最小，PROGRAM最大）
+	typeOrder := map[string]int{
+		"CHOICE":  0,
+		"BLANK":   1,
+		"PROGRAM": 2,
+	}
+
+	// 排序
+	sort.Slice(problemIDs, func(i, j int) bool {
+		p1, ok1 := problemMap[problemIDs[i]]
+		p2, ok2 := problemMap[problemIDs[j]]
+
+		if !ok1 || !ok2 {
+			return problemIDs[i] < problemIDs[j]
+		}
+
+		// 第一关键字：题目类型
+		type1 := typeOrder[p1.QuestionType]
+		type2 := typeOrder[p2.QuestionType]
+		if type1 != type2 {
+			return type1 < type2
+		}
+
+		// 第二关键字：难度
+		if p1.Difficulty != p2.Difficulty {
+			return p1.Difficulty < p2.Difficulty
+		}
+
+		// 第三关键字：题目ID（字符串比较）
+		return p1.ID < p2.ID
+	})
+
+	return problemIDs, nil
+}
 
 // 获取比赛列表的请求参数
 type ContestListParams struct {
@@ -206,6 +263,18 @@ func CreateContest(c *gin.Context) {
 	// 将时间转换为UTC
 	endTime = endTime.UTC()
 
+	// 排序题目列表（按难度+ID）
+	sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
+	if err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "排序题目失败: " + err.Error(),
+			"data":    nil,
+		})
+		return
+	}
+
 	// 创建比赛记录
 	contest := models.Contest{
 		ID:          contestID,
@@ -214,7 +283,7 @@ func CreateContest(c *gin.Context) {
 		StartTime:   startTime,
 		EndTime:     endTime,
 		Role:        req.Role,
-		Problems:    strings.Join(req.Problems, ","),
+		Problems:    strings.Join(sortedProblems, ","),
 		Duration:    req.Duration, // Set duration
 	}
 
@@ -287,6 +356,17 @@ func UpdateContest(c *gin.Context) {
 	// 将时间转换为UTC
 	endTime = endTime.UTC()
 
+	// 排序题目列表（按难度+ID）
+	sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "排序题目失败: " + err.Error(),
+			"data":    nil,
+		})
+		return
+	}
+
 	// 更新比赛
 	contest := models.Contest{
 		Title:       req.Title,
@@ -294,7 +374,7 @@ func UpdateContest(c *gin.Context) {
 		StartTime:   startTime,
 		EndTime:     endTime,
 		Role:        req.Role,
-		Problems:    strings.Join(req.Problems, ","),
+		Problems:    strings.Join(sortedProblems, ","),
 		Duration:    req.Duration, // Update duration
 	}
 
@@ -558,6 +638,69 @@ func CloneContest(c *gin.Context) {
 		"data": gin.H{
 			"id":    newContestID,
 			"title": clonedContest.Title,
+		},
+	})
+}
+
+// ReorderAllContests 重新排序所有比赛的题目（用于刷新排序规则）
+func ReorderAllContests(c *gin.Context) {
+	// 检查权限（仅管理员）
+	role := c.GetString("role")
+	if role != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    403,
+			"message": "无权限执行此操作",
+		})
+		return
+	}
+
+	// 获取所有比赛
+	var contests []models.Contest
+	if err := config.DB.Find(&contests).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "获取比赛列表失败",
+			"data":    nil,
+		})
+		return
+	}
+
+	reorderedCount := 0
+	var errors []string
+
+	// 重新排序每个比赛的题目
+	for _, contest := range contests {
+		problemIDs := strings.Split(contest.Problems, ",")
+		sortedProblems, err := sortProblemsByDifficultyAndID(problemIDs)
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("比赛 %s 排序失败: %v", contest.ID, err))
+			continue
+		}
+
+		// 检查排序是否有变化
+		newProblemsStr := strings.Join(sortedProblems, ",")
+		if newProblemsStr != contest.Problems {
+			// 更新比赛记录
+			if err := config.DB.Model(&models.Contest{}).Where("id = ?", contest.ID).Update("problems", newProblemsStr).Error; err != nil {
+				errors = append(errors, fmt.Sprintf("比赛 %s 更新失败: %v", contest.ID, err))
+				continue
+			}
+			reorderedCount++
+			log.Printf("[ReorderAllContests] Contest %s (%s) reordered", contest.ID, contest.Title)
+		}
+	}
+
+	message := fmt.Sprintf("完成！重新排序了 %d 个比赛", reorderedCount)
+	if len(errors) > 0 {
+		message += fmt.Sprintf("，出错 %d 个", len(errors))
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": message,
+		"data": gin.H{
+			"reorderedCount": reorderedCount,
+			"errors":         errors,
 		},
 	})
 }

@@ -19,7 +19,13 @@
     </div>
 
     <div class="problems-list">
-      <el-table :data="problems" style="width: 100%" v-loading="loading">
+      <el-table 
+        :data="problems" 
+        style="width: 100%" 
+        v-loading="loading"
+        row-key="id"
+        :default-sort="{ prop: 'id', order: 'ascending' }"
+      >
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
             <el-tag :type="row.role === 'admin' ? 'danger' : 'success'" size="small">
@@ -47,8 +53,8 @@
 
         <el-table-column prop="title" label="标题" min-width="200">
           <template #default="{ row }">
-            <router-link :to="`/problem/${row.id}`" class="problem-link">
-              {{ row.title.length > 48 ? row.title.substring(0, 48) + '...' : row.title }}
+            <router-link :to="`/problem/${row.id}`" class="problem-link" :title="row.title">
+              {{ getTruncatedTitle(row.title) }}
             </router-link>
           </template>
         </el-table-column>
@@ -218,6 +224,11 @@ const getQuestionTypeLabel = (type?: string) => {
   if (type === 'CHOICE') return '选择题'
   if (type === 'BLANK') return '填空题'
   return '编程题'
+}
+
+// 截断标题
+const getTruncatedTitle = (title: string) => {
+  return title.length > 48 ? title.substring(0, 48) + '...' : title
 }
 
 // 搜索防抖
@@ -392,7 +403,7 @@ onMounted(() => {
 
 /* 添加题号样式 */
 .problem-id {
-  color: #ffffff;
+  color: var(--text-dark, #333);
   font-weight: bold;
   font-size: 1.1em;
 }
@@ -448,15 +459,6 @@ onMounted(() => {
   border-radius: 12px !important;
   padding: 2px 10px !important;
   margin: 2px 4px !important;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  transition: all 0.3s ease;
-}
-
-:deep(.el-tag:hover) {
-  background: rgba(var(--primary-color-rgb), 0.2) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(var(--primary-color-rgb), 0.2);
 }
 
 /* 不同类型标签使用不同的颜色 */

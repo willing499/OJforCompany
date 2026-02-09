@@ -150,8 +150,15 @@ func GetContestRank(c *gin.Context) {
 		Where("contest_id = ?", contestID).
 		First(&contestStatus).Error; err != nil {
 		// 如果没有提交记录，返回空的排名数据并缓存
+		problemIDsRaw := strings.Split(contest.Problems, ",")
+		problemIDs := make([]string, 0, len(problemIDsRaw))
+		for _, pid := range problemIDsRaw {
+			if trimmed := strings.TrimSpace(pid); trimmed != "" {
+				problemIDs = append(problemIDs, trimmed)
+			}
+		}
 		rankData := gin.H{
-			"problems":  strings.Split(contest.Problems, ","),
+			"problems":  problemIDs,
 			"ranks":     []*ContestRankData{},
 			"penalty":   contest.PenaltyTime,
 			"status":    contest.Status, // Added status
@@ -222,9 +229,18 @@ func GetContestRank(c *gin.Context) {
 	// 获取排序后的排名列表
 	ranks := getRankedList(rankMap, rankType)
 
+	// trim problems
+	problemIDsRaw := strings.Split(contest.Problems, ",")
+	problemIDs := make([]string, 0, len(problemIDsRaw))
+	for _, pid := range problemIDsRaw {
+		if trimmed := strings.TrimSpace(pid); trimmed != "" {
+			problemIDs = append(problemIDs, trimmed)
+		}
+	}
+
 	// 构造返回数据
 	rankData := gin.H{
-		"problems":  strings.Split(contest.Problems, ","),
+		"problems":  problemIDs,
 		"ranks":     ranks,
 		"penalty":   contest.PenaltyTime,
 		"type":      rankType,
@@ -760,7 +776,13 @@ func ExportContestRank(c *gin.Context) {
 		headers = append(headers, "总分")
 	}
 	// 添加题目列
-	problems := strings.Split(contest.Problems, ",")
+	problemsRaw := strings.Split(contest.Problems, ",")
+	problems := make([]string, 0, len(problemsRaw))
+	for _, pid := range problemsRaw {
+		if trimmed := strings.TrimSpace(pid); trimmed != "" {
+			problems = append(problems, trimmed)
+		}
+	}
 	for _, problem := range problems {
 		headers = append(headers, fmt.Sprintf("题目%s", problem))
 	}

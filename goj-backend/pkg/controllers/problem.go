@@ -1083,7 +1083,7 @@ func BatchDeleteProblemData(c *gin.Context) {
 // GetContestProblem 获取比赛题目详情
 func GetContestProblem(c *gin.Context) {
 	contestID := c.Param("id")
-	problemID := c.Param("problemId")
+	problemIndexStr := c.Param("problemId") // 现在接收的是索引（1, 2, 3...）
 
 	// 检查比赛是否存在
 	var contest models.Contest
@@ -1128,24 +1128,30 @@ func GetContestProblem(c *gin.Context) {
 		return
 	}
 
-	// 检查题目是否属于该比赛
-	problemIDs := strings.Split(contest.Problems, ",")
-	found := false
-	for _, id := range problemIDs {
-		if id == problemID {
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		c.JSON(http.StatusForbidden, gin.H{
-			"code":    403,
-			"message": "该题目不属于此比赛",
+	// 解析题目索引（1, 2, 3... -> 0, 1, 2...）
+	problemIndex, err := strconv.Atoi(problemIndexStr)
+	if err != nil || problemIndex < 1 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "无效的题目编号",
 			"data":    nil,
 		})
 		return
 	}
+	problemIndex-- // 转换为0-based索引
+
+	// 从比赛题目列表中获取实际题目ID
+	problemIDs := strings.Split(contest.Problems, ",")
+	if problemIndex < 0 || problemIndex >= len(problemIDs) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    404,
+			"message": "题目不存在",
+			"data":    nil,
+		})
+		return
+	}
+
+	problemID := strings.TrimSpace(problemIDs[problemIndex])
 
 	// 从数据库获取基本信息
 	var problem models.Problem
@@ -1159,26 +1165,35 @@ func GetContestProblem(c *gin.Context) {
 	}
 
 	// 获取用户ID（如果已登录）
-
 	if id, exists := c.Get("userID"); exists {
 		userID = id.(uint)
 	}
 
-	// 获取用户提交状态（仅对已登录用户）
+	// 获取用户在该比赛中的提交状态（仅对已登录用户）
 	var status string = "unattempted"
 	log.Printf("Debug - Initial status set to: %s", status)
 
 	if userID > 0 {
-		var problemStatus models.UserProblemStatus
-		if err := config.DB.Where("user_id = ? AND problem_id = ?", userID, problemID).
-			First(&problemStatus).Error; err != nil {
-			if err != gorm.ErrRecordNotFound {
-				log.Printf("Error - Failed to query problem status: %v", err)
-			}
+		// 查询该比赛中的提交状态，而非全局状态
+		var acceptedCount int64
+		config.DB.Model(&models.Submission{}).
+			Where("user_id = ? AND contest_id = ? AND problem_id = ? AND status = ?", userID, contestID, problemID, "Accepted").
+			Count(&acceptedCount)
+
+		if acceptedCount > 0 {
+			status = "accepted"
 		} else {
-			status = string(problemStatus.Status)
-			log.Printf("Debug - Status found in database: %s", status)
+			// 检查是否有提交过（即使没AC）
+			var submittedCount int64
+			config.DB.Model(&models.Submission{}).
+				Where("user_id = ? AND contest_id = ? AND problem_id = ?", userID, contestID, problemID).
+				Count(&submittedCount)
+
+			if submittedCount > 0 {
+				status = "attempted"
+			}
 		}
+		log.Printf("Debug - Status for problem %s in contest: %s", problemID, status)
 	}
 
 	// 从文件读取完整题目信息
@@ -1310,10 +1325,19 @@ func GetContestProblems(c *gin.Context) {
 		}
 	}
 
-	// 获取所有题目
-	problemIDs := strings.Split(contest.Problems, ",")
-	var problems []models.Problem
-	if err := config.DB.Where("id IN ?", problemIDs).Find(&problems).Error; err != nil {
+	// 获取所有题目（contest.Problems已经排好序）
+	problemIDsRaw := strings.Split(contest.Problems, ",")
+	// Trim 每个题目ID的空格
+	problemIDs := make([]string, 0, len(problemIDsRaw))
+	for _, pid := range problemIDsRaw {
+		if trimmed := strings.TrimSpace(pid); trimmed != "" {
+			problemIDs = append(problemIDs, trimmed)
+		}
+	}
+
+	// 从数据库查询题目详情
+	var problemsFromDB []models.Problem
+	if err := config.DB.Where("id IN ?", problemIDs).Find(&problemsFromDB).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
 			"message": "获取题目列表失败",
@@ -1322,56 +1346,69 @@ func GetContestProblems(c *gin.Context) {
 		return
 	}
 
-	// 获取用户提交状态（仅对已登录用户）
-	statusMap := make(map[string]string)
-	if userID > 0 {
-		log.Printf("Debug - Getting problem status for userID: %d", userID)
+	// 创建题目ID到题目对象的映射
+	problemMap := make(map[string]models.Problem)
+	for _, p := range problemsFromDB {
+		problemMap[p.ID] = p
+	}
 
-		// 获取所有题目ID
-		var problemIDs []string
-		for _, p := range problems {
-			problemIDs = append(problemIDs, p.ID)
-		}
-		log.Printf("Debug - Collected problem IDs: %v", problemIDs)
-
-		if len(problemIDs) > 0 {
-			var statuses []models.UserProblemStatus
-			if err := config.DB.Where("user_id = ? AND problem_id IN ?", userID, problemIDs).
-				Find(&statuses).Error; err != nil {
-				log.Printf("Error - Failed to query problem statuses: %v", err)
-			} else {
-				log.Printf("Debug - Found %d problem statuses", len(statuses))
-				for _, status := range statuses {
-					statusMap[status.ProblemID] = string(status.Status)
-					log.Printf("Debug - Problem %s status: %s", status.ProblemID, status.Status)
-				}
-			}
-		}
-
-		// 未找到状态的题目设为 unattempted
-		for _, p := range problems {
-			if _, exists := statusMap[p.ID]; !exists {
-				statusMap[p.ID] = "unattempted"
-			}
+	// 按照contest.Problems的顺序重新组织题目列表
+	problems := make([]models.Problem, 0, len(problemIDs))
+	for _, pid := range problemIDs {
+		if p, exists := problemMap[pid]; exists {
+			problems = append(problems, p)
 		}
 	}
 
-	// 构建带状态的题目列表
+	// 获取用户在该比赛中的提交状态（仅对已登录用户）
+	statusMap := make(map[string]string)
+	if userID > 0 {
+		log.Printf("Debug - Getting problem status for userID: %d in contest: %s", userID, contestID)
+
+		// 检查每个题目是否有AC的提交
+		for _, p := range problems {
+			var acceptedCount int64
+			config.DB.Model(&models.Submission{}).
+				Where("user_id = ? AND contest_id = ? AND problem_id = ? AND status = ?", userID, contestID, p.ID, "Accepted").
+				Count(&acceptedCount)
+
+			if acceptedCount > 0 {
+				statusMap[p.ID] = "accepted"
+			} else {
+				// 检查是否有提交过（即使没AC）
+				var submittedCount int64
+				config.DB.Model(&models.Submission{}).
+					Where("user_id = ? AND contest_id = ? AND problem_id = ?", userID, contestID, p.ID).
+					Count(&submittedCount)
+
+				if submittedCount > 0 {
+					statusMap[p.ID] = "attempted"
+				} else {
+					statusMap[p.ID] = "unattempted"
+				}
+			}
+			log.Printf("Debug - Problem %s status in contest: %s", p.ID, statusMap[p.ID])
+		}
+	}
+
+	// 构建带状态和索引的题目列表
 	type ProblemWithStatus struct {
 		models.Problem
 		Status string `json:"status"`
+		Index  int    `json:"index"` // 添加索引字段（0-based）
 	}
 
 	var problemsWithStatus []ProblemWithStatus
-	for _, p := range problems {
+	for idx, p := range problems {
 		status := statusMap[p.ID]
 		if status == "" {
 			status = "unattempted"
 		}
-		log.Printf("Debug - Final status for problem %s: %s", p.ID, status)
+		log.Printf("Debug - Final status for problem %s (index %d): %s", p.ID, idx, status)
 		problemsWithStatus = append(problemsWithStatus, ProblemWithStatus{
 			Problem: p,
 			Status:  status,
+			Index:   idx, // 0-based索引
 		})
 	}
 

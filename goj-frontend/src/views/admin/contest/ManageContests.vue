@@ -2,6 +2,13 @@
   <div class="manage-contests">
     <div class="contests-header">
       <h1>比赛管理</h1>
+      <div class="header-actions">
+        <button @click="reorderAllContests" class="reorder-btn" :disabled="reordering">
+          <i v-if="!reordering" class="fas fa-sync-alt"></i>
+          <i v-else class="fas fa-spinner fa-spin"></i>
+          {{ reordering ? '重新排序中...' : '重新排序所有比赛' }}
+        </button>
+      </div>
       <div class="filter-section">
         <div class="search-box">
           <input v-model="searchQuery" type="text" placeholder="搜索比赛..." />
@@ -51,7 +58,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="380" fixed="right">
+        <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <el-button-group>
               <el-button type="primary" size="small" @click="handleEdit(row)">
@@ -72,24 +79,6 @@
                 @click="$router.push(`/admin/contest/permissions/${row.id}`)"
               >
                 授权
-              </el-button>
-              <el-button
-                type="warning"
-                size="small"
-                @click="handleOpenSubmissions(row)"
-                :disabled="!isContestEnded(row)"
-                :loading="openingSubmissions === row.id"
-              >
-                开放记录
-              </el-button>
-              <el-button
-                type="success"
-                size="small"
-                @click="handleUpdateRating(row)"
-                :disabled="!isContestEnded(row)"
-                :loading="updatingRating === row.id"
-              >
-                更新Rating
               </el-button>
               <el-button type="danger" size="small" @click="handleDelete(row)">
                 删除
@@ -139,30 +128,7 @@
       </div>
     </div>
 
-    <!-- 添加对话框组件 -->
-    <el-dialog
-      v-model="ratingDialogVisible"
-      title="更新Rating"
-      width="30%"
-      :close-on-click-modal="false"
-    >
-      <el-form>
-        <el-form-item label="排名方式">
-          <el-select v-model="selectedRankType" placeholder="请选择排名方式">
-            <el-option label="ACM模式" value="acm" />
-            <el-option label="IOI模式" value="ioi" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="ratingDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="confirmUpdateRating" :loading="updatingRating === currentContestId">
-            确定
-          </el-button>
-        </span>
-      </template>
-    </el-dialog>
+
   </div>
 </template>
 
@@ -190,17 +156,13 @@ const userStore = useUserStore()
 // 使用类型定义
 const contests = ref<Contest[]>([])
 const loading = ref(false)
+const reordering = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const searchQuery = ref('')
 const deleting = ref(false)
 const cloning = ref<number | null>(null)
-const updatingRating = ref<number | null>(null)
-const ratingDialogVisible = ref(false)
-const selectedRankType = ref('acm')
-const currentContestId = ref<number | null>(null)
-const openingSubmissions = ref<number | null>(null)
 
 // 计算总页数
 const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
@@ -372,6 +334,49 @@ const handleDelete = async (row: Contest) => {
   }
 }
 
+// 重新排序所有比赛
+const reorderAllContests = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '这将按照题目类型、难度和ID重新排序所有比赛的题目。确定要继续吗？',
+      '确认重新排序',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+
+    reordering.value = true
+    const response = await fetch('/api/contests/reorder/all', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+        'Content-Type': 'application/json',
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error('重新排序失败')
+    }
+
+    const data = await response.json()
+    if (data.code === 200) {
+      ElMessage.success(data.message)
+      // 刷新列表
+      fetchContests()
+    } else {
+      throw new Error(data.message)
+    }
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error instanceof Error ? error.message : '重新排序失败')
+    }
+  } finally {
+    reordering.value = false
+  }
+}
+
 // 跳转到指定页
 const goToPage = (page: number) => {
   currentPage.value = page
@@ -390,87 +395,7 @@ const isContestEnded = (contest: Contest) => {
 }
 
 // 处理更新Rating
-const handleUpdateRating = (row: Contest) => {
-  currentContestId.value = row.id
-  selectedRankType.value = 'acm' // 重置为默认值
-  ratingDialogVisible.value = true
-}
 
-// 添加确认更新的函数
-const confirmUpdateRating = async () => {
-  if (!currentContestId.value) return
-
-  try {
-    updatingRating.value = currentContestId.value
-    const response = await fetch(
-      `/api/admin/contest/${currentContestId.value}/update-rating?type=${selectedRankType.value}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${userStore.token}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    )
-
-    if (!response.ok) {
-      throw new Error('更新Rating失败')
-    }
-
-    const data = await response.json()
-    if (data.code === 200) {
-      ElMessage.success('Rating更新成功')
-      ratingDialogVisible.value = false
-    } else {
-      throw new Error(data.message)
-    }
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '更新Rating失败')
-  } finally {
-    updatingRating.value = null
-  }
-}
-
-// 添加开放记录的处理函数
-const handleOpenSubmissions = async (row: Contest) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要开放比赛 "${row.title}" 的提交记录吗？开放后所有用户都可以查看。`,
-      '确认开放',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-
-    openingSubmissions.value = row.id
-    const response = await fetch(`/api/admin/contests/${row.id}/open-submissions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${userStore.token}`,
-        'Content-Type': 'application/json'
-      }
-    })
-
-    if (!response.ok) {
-      throw new Error('开放提交记录失败')
-    }
-
-    const data = await response.json()
-    if (data.code === 200) {
-      ElMessage.success('提交记录已开放')
-    } else {
-      throw new Error(data.message)
-    }
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error(error instanceof Error ? error.message : '开放提交记录失败')
-    }
-  } finally {
-    openingSubmissions.value = null
-  }
-}
 
 onMounted(() => {
   fetchContests()
@@ -487,6 +412,50 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.contests-header h1 {
+  margin: 0;
+  flex: 1;
+  min-width: 200px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.reorder-btn {
+  padding: 0.6rem 1.2rem;
+  background: #67c23a;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reorder-btn:hover:not(:disabled) {
+  background: #85ce61;
+  box-shadow: 0 2px 8px rgba(103, 194, 58, 0.3);
+  transform: translateY(-1px);
+}
+
+.reorder-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.reorder-btn i {
+  font-size: 14px;
 }
 
 .filter-section {
@@ -608,7 +577,7 @@ onMounted(() => {
 
 /* 比赛编号样式 */
 .contest-id {
-  color: #ffffff;
+  color: var(--text-dark);
   font-weight: bold;
   font-size: 1.1em;
 }
@@ -713,28 +682,5 @@ onMounted(() => {
   margin-right: 0 !important;
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
 
-/* 添加开放记录按钮的样式 */
-:deep(.el-button--warning) {
-  background: rgba(230, 162, 60, 0.1) !important;
-  border-color: rgba(230, 162, 60, 0.2) !important;
-  color: #e6a23c !important;
-}
-
-:deep(.el-button--warning:hover) {
-  background: rgba(230, 162, 60, 0.2) !important;
-  color: #fff !important;
-}
-
-:deep(.el-button--warning:disabled) {
-  background: rgba(230, 162, 60, 0.05) !important;
-  border-color: rgba(230, 162, 60, 0.1) !important;
-  color: rgba(230, 162, 60, 0.5) !important;
-  cursor: not-allowed;
-}
 </style>

@@ -27,6 +27,10 @@
           <div class="contest-info">
             <div class="time-section">
               <div class="time-item">
+                <span class="time-label">比赛ID：</span>
+                <span class="time-value" style="font-weight: bold; color: var(--c600);">{{ contestId }}</span>
+              </div>
+              <div class="time-item">
                 <span class="time-label">开始时间：</span>
                 <span class="time-value">{{ new Date(contest.startTime).toLocaleString() }}</span>
               </div>
@@ -342,7 +346,7 @@ const enterContest = async () => {
 }
 
 const startAnswer = () => {
-  router.push(`/contest/${contestId}/problem/A`)
+  router.push(`/contest/${contestId}/problem/1`)
 }
 
 const getProblemStatus = (status: string) => {

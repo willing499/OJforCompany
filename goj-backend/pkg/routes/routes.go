@@ -111,6 +111,7 @@ func SetupRoutes(r *gin.Engine) {
 		protected.GET("/contests/problem/:id/:problemId", controllers.GetContestProblem)
 		protected.PUT("/contests/:id", middleware.AdminRequired(), controllers.UpdateContest)
 		protected.POST("/contests/:id/clone", middleware.AdminRequired(), controllers.CloneContest)
+		protected.POST("/contests/reorder/all", middleware.AdminRequired(), controllers.ReorderAllContests)
 		protected.DELETE("/contests/:id", middleware.AdminRequired(), controllers.DeleteContest)
 		protected.GET("/contests/:id/rank", controllers.GetContestRank)
 		protected.GET("/contests/:id", controllers.GetContest)

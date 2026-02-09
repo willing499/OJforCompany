@@ -22,63 +22,24 @@
           <span>{{ formatTime(remainingTime) }}</span>
         </div>
         
-        <!-- 题目分类列表 -->
-        <div v-if="problemsByType.choice.length > 0" class="problem-group">
-          <div class="group-title">选择题</div>
+        <!-- 题目列表（按后端返回顺序显示） -->
+        <div class="problem-group">
           <div class="problem-items">
             <div
-              v-for="(p, idx) in problemsByType.choice"
+              v-for="p in allProblems"
               :key="p.id"
               class="problem-item"
               :class="{
                 'active': currentProblemIndex === p.index,
-                'answered': examAnswers[p.id],
-                'saving': savingStatus[p.id] === 'saving'
-              }"
-              @click="navigateToProblem(p.index)"
-            >
-              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
-              <span class="problem-title-short">{{ p.title }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="problemsByType.blank.length > 0" class="problem-group">
-          <div class="group-title">填空题</div>
-          <div class="problem-items">
-            <div
-              v-for="(p, idx) in problemsByType.blank"
-              :key="p.id"
-              class="problem-item"
-              :class="{
-                'active': currentProblemIndex === p.index,
-                'answered': examAnswers[p.id],
-                'saving': savingStatus[p.id] === 'saving'
-              }"
-              @click="navigateToProblem(p.index)"
-            >
-              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
-              <span class="problem-title-short">{{ p.title }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="problemsByType.program.length > 0" class="problem-group">
-          <div class="group-title">编程题</div>
-          <div class="problem-items">
-            <div
-              v-for="(p, idx) in problemsByType.program"
-              :key="p.id"
-              class="problem-item"
-              :class="{
-                'active': currentProblemIndex === p.index,
+                'answered': examAnswers[p.id] && p.questionType !== 'PROGRAM',
                 'accepted': p.status === 'accepted',
                 'attempted': p.status === 'attempted',
                 'saving': savingStatus[p.id] === 'saving'
               }"
               @click="navigateToProblem(p.index)"
             >
-              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
+              <span class="problem-number">{{ p.index + 1 }}</span>
+              <span class="problem-type-tag" :class="getTypeClass(p.questionType)">{{ getTypeLabel(p.questionType) }}</span>
               <span class="problem-title-short">{{ p.title }}</span>
             </div>
           </div>
@@ -457,24 +418,18 @@ const timer = ref<any>(null)
 const contestInfo = ref<any>(null)
 
 // 计算属性：按题型分类的题目
-const problemsByType = computed(() => {
-  const choice: any[] = []
-  const blank: any[] = []
-  const program: any[] = []
-  
-  allProblems.value.forEach((p: any, index: number) => {
-    const pWithIndex = { ...p, index }
-    if (p.questionType === 'CHOICE') {
-      choice.push(pWithIndex)
-    } else if (p.questionType === 'BLANK') {
-      blank.push(pWithIndex)
-    } else {
-      program.push(pWithIndex)
-    }
-  })
-  
-  return { choice, blank, program }
-})
+// 题目类型标签样式
+const getTypeClass = (type: string) => {
+  if (type === 'CHOICE') return 'type-choice'
+  if (type === 'BLANK') return 'type-blank'
+  return 'type-program'
+}
+
+const getTypeLabel = (type: string) => {
+  if (type === 'CHOICE') return '选择'
+  if (type === 'BLANK') return '填空'
+  return '编程'
+}
 
 // 可用语言列表
 const availableLanguages = computed(() => {
@@ -583,7 +538,7 @@ const debouncedSave = (answer: string, delay = 1000) => {
 
 // 题目导航
 const navigateToProblem = (index: number) => {
-  const problemIdx = String.fromCharCode(65 + index)
+  const problemIdx = (index + 1).toString()
   router.push(`/contest/${contestId}/problem/${problemIdx}`)
 }
 
@@ -740,7 +695,8 @@ const preloadAllProblemDetails = async () => {
   // 并发请求所有题目详情
   const fetchPromises = allProblems.value.map(async (p: any) => {
     try {
-      const response = await fetch(`/api/contests/problem/${contestId}/${p.id}`, {
+      const problemIndex = p.index + 1 // 使用后端返回的index字段（0-based转1-based）
+      const response = await fetch(`/api/contests/problem/${contestId}/${problemIndex}`, {
         headers: {
           Authorization: `Bearer ${userStore.token}`,
           'Content-Type': 'application/json',
@@ -750,7 +706,7 @@ const preloadAllProblemDetails = async () => {
       if (response.ok) {
         const result = await response.json()
         if (result.code === 200) {
-          // 缓存题目详情
+          // 缓存题目详情（仍然用题目ID作为key）
           problemDetailsCache.value[p.id] = {
             ...result.data,
             status: result.data.status || 'unattempted',
@@ -786,12 +742,12 @@ const fetchProblems = async (shouldFetchDetail = true) => {
       // 只在需要时获取当前题目详情（初次加载时）
       if (shouldFetchDetail) {
         // 找到当前题目索引
-        const index = problemIndex.charCodeAt(0) - 65
+        const index = parseInt(problemIndex) - 1
         currentProblemIndex.value = index
         
         if (index >= 0 && index < allProblems.value.length) {
-          const problemId = allProblems.value[index].id
-          await fetchProblemDetail(problemId)
+          // 使用索引号而不是题目ID
+          await fetchProblemDetail(problemIndex) // problemIndex是1-based索引字符串
         } else {
           throw new Error('题目不存在')
         }
@@ -830,12 +786,19 @@ const fetchUserAnswers = async () => {
 }
 
 // 获取题目详情（带缓存优化）
-const fetchProblemDetail = async (problemId: string, forceRefresh = false) => {
+const fetchProblemDetail = async (problemIndexStr: string, forceRefresh = false) => {
   try {
     if (!userStore.token) {
       ElMessage.error('未登录或 token 已过期')
       router.push('/sign-in')
       return
+    }
+
+    // 获取题目ID用于缓存key
+    const index = parseInt(problemIndexStr) - 1
+    const problemId = allProblems.value[index]?.id
+    if (!problemId) {
+      throw new Error('题目不存在')
     }
 
     // 检查缓存（如果不是强制刷新）
@@ -849,8 +812,8 @@ const fetchProblemDetail = async (problemId: string, forceRefresh = false) => {
       return
     }
 
-    // 从服务器获取
-    const response = await fetch(`/api/contests/problem/${contestId}/${problemId}`, {
+    // 从服务器获取（使用索引号）
+    const response = await fetch(`/api/contests/problem/${contestId}/${problemIndexStr}`, {
       headers: {
         Authorization: `Bearer ${userStore.token}`,
         'Content-Type': 'application/json',
@@ -1234,7 +1197,7 @@ onUnmounted(() => {
 // 监听路由变化（优化：减少不必要的loading状态）
 watch(() => route.params.problemIndex, async (newIndex: any) => {
   if (newIndex && typeof newIndex === 'string') {
-    const index = newIndex.charCodeAt(0) - 65
+    const index = parseInt(newIndex) - 1
     currentProblemIndex.value = index
     
     // 清理提交状态
@@ -1250,7 +1213,8 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
         loading.value = true
       }
       
-      await fetchProblemDetail(problemId)
+      // 使用索引号而不是题目ID
+      await fetchProblemDetail(newIndex)
     }
   }
 })
@@ -1418,6 +1382,29 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
   font-weight: bold;
   min-width: 24px;
   text-align: center;
+}
+
+.problem-type-tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  margin: 0 4px;
+  font-weight: 500;
+}
+
+.problem-type-tag.type-choice {
+  background: #e3f2fd;
+  color: #1976d2;
+}
+
+.problem-type-tag.type-blank {
+  background: #fff3e0;
+  color: #f57c00;
+}
+
+.problem-type-tag.type-program {
+  background: #f3e5f5;
+  color: #7b1fa2;
 }
 
 .problem-title-short {

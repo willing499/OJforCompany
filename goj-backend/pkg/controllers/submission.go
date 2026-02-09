@@ -312,9 +312,23 @@ func getPaginationParams(c *gin.Context) (page int, pageSize int) {
 func GetSubmissions(c *gin.Context) {
 	// 只从查询参数获取所有筛选条件
 	problemId := c.Query("problemId")
+	problemIndex := c.Query("problemIndex") // 新增：比赛内题目序号(1,2,3...)
 	username := c.Query("username")
 	contestId := c.Query("contestId")
 	status := c.Query("status")
+
+	// 如果指定了 contestId 和 problemIndex，将序号转换为原始题目ID
+	if contestId != "" && problemIndex != "" {
+		var contest models.Contest
+		if err := config.DB.Select("problems").First(&contest, "id = ?", contestId).Error; err == nil {
+			problemList := strings.Split(contest.Problems, ",")
+			index, err := strconv.Atoi(problemIndex)
+			if err == nil && index > 0 && index <= len(problemList) {
+				// 1-based索引转0-based，并trim空格
+				problemId = strings.TrimSpace(problemList[index-1])
+			}
+		}
+	}
 
 	// 构建查询
 	query := config.DB.Model(&models.Submission{}).
@@ -356,36 +370,56 @@ func GetSubmissions(c *gin.Context) {
 		return
 	}
 
-	// 如果指定了 contestId，将 problemId 映射为 A, B, C...
-	if contestId != "" {
-		var contest models.Contest
-		if err := config.DB.Select("problems").First(&contest, "id = ?", contestId).Error; err == nil {
-			problemList := strings.Split(contest.Problems, ",")
-			problemMap := make(map[string]string)
-			for i, pid := range problemList {
-				// 生成 A, B, C ...
-				index := ""
-				if i < 26 {
-					index = string(rune('A' + i))
-				} else {
-					index = string(rune('A'+(i/26)-1)) + string(rune('A'+(i%26)))
-				}
-				problemMap[pid] = index
-			}
+	// 收集所有唯一的比赛ID，用于批量查询并建立映射
+	contestIDSet := make(map[string]bool)
+	for _, sub := range submissions {
+		if sub.ContestID != "" {
+			contestIDSet[sub.ContestID] = true
+		}
+	}
 
-			// 更新返回结果中的 DisplayID
-			for i := range submissions {
+	// 批量查询所有相关比赛的题目列表，建立映射缓存
+	contestProblemMaps := make(map[string]map[string]string) // contestID -> (problemID -> displayIndex)
+	if len(contestIDSet) > 0 {
+		contestIDs := make([]string, 0, len(contestIDSet))
+		for cid := range contestIDSet {
+			contestIDs = append(contestIDs, cid)
+		}
+
+		var contests []models.Contest
+		if err := config.DB.Select("id, problems").Where("id IN ?", contestIDs).Find(&contests).Error; err == nil {
+			for _, contest := range contests {
+				problemList := strings.Split(contest.Problems, ",")
+				problemMap := make(map[string]string)
+				for i, pid := range problemList {
+					trimmedPid := strings.TrimSpace(pid)
+					if trimmedPid != "" {
+						problemMap[trimmedPid] = strconv.Itoa(i + 1) // 1-based索引
+					}
+				}
+				contestProblemMaps[contest.ID] = problemMap
+			}
+		}
+	}
+
+	// 为每条提交记录设置 DisplayID
+	for i := range submissions {
+		if submissions[i].ContestID != "" {
+			// 有比赛ID的提交，尝试映射为序号
+			if problemMap, exists := contestProblemMaps[submissions[i].ContestID]; exists {
 				if idx, ok := problemMap[submissions[i].ProblemID]; ok {
 					submissions[i].DisplayID = idx
 				} else {
-					submissions[i].DisplayID = submissions[i].ProblemID
+					// 题目不在比赛列表中（可能已被移除），显示原始ID
+					submissions[i].DisplayID = "#" + submissions[i].ProblemID
 				}
+			} else {
+				// 比赛不存在，显示原始ID
+				submissions[i].DisplayID = "#" + submissions[i].ProblemID
 			}
-		}
-	} else {
-		// 普通列表，DisplayID 就是 ProblemID
-		for i := range submissions {
-			submissions[i].DisplayID = submissions[i].ProblemID
+		} else {
+			// 非比赛提交，显示原始ID
+			submissions[i].DisplayID = "#" + submissions[i].ProblemID
 		}
 	}
 

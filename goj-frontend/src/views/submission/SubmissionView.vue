@@ -7,15 +7,16 @@
     <div class="filters">
       <input
         type="text"
-        v-model="problemId"
-        placeholder="题目ID..."
+        v-model="contestId"
+        placeholder="比赛ID..."
         class="search-input"
       />
 
       <input
         type="text"
-        v-model="contestId"
-        placeholder="比赛ID..."
+        v-model="problemId"
+        :placeholder="contestId ? '题目编号(1,2,3...)...' : '请先输入比赛ID'"
+        :disabled="!contestId"
         class="search-input"
       />
 
@@ -51,6 +52,7 @@
         <tr>
           <th>状态</th>
           <th>提交编号</th>
+          <th>比赛ID</th>
           <th>题目</th>
           <th>语言</th>
           <th>耗时</th>
@@ -62,7 +64,7 @@
       <tbody>
         <!-- 加载中状态 -->
         <tr v-if="loading">
-          <td colspan="8" class="loading">
+          <td colspan="9" class="loading">
             <div class="loading-spinner"></div>
             <div class="loading-text">加载中...</div>
           </td>
@@ -70,7 +72,7 @@
 
         <!-- 无数据状态 -->
         <tr v-else-if="submissions.length === 0">
-          <td colspan="8" class="no-data">
+          <td colspan="9" class="no-data">
             <div class="no-data-content">
               <i class="fas fa-inbox"></i>
               <p>暂无提交记录</p>
@@ -96,12 +98,23 @@
               </router-link>
             </td>
             <td>
+              <span v-if="submission.ContestID" class="contest-id-badge">
+                {{ submission.ContestID }}
+              </span>
+              <span v-else class="no-contest-badge">-</span>
+            </td>
+            <td>
               <router-link
-                :to="contestId ? `/contest/${contestId}/problem/${submission.displayId || submission.ProblemID}` : `/problem/${submission.ProblemID}`"
+                :to="submission.ContestID ? `/contest/${submission.ContestID}/problem/${submission.displayId || submission.ProblemID}` : `/problem/${submission.ProblemID}`"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <span class="problem-id-badge"> #{{ submission.displayId || submission.ProblemID }} </span>
+                <span class="problem-id-badge">
+                  {{ submission.displayId || `#${submission.ProblemID}` }}
+                </span>
+                <span v-if="submission.problemTitle" class="problem-title">
+                  {{ submission.problemTitle }}
+                </span>
               </router-link>
             </td>
             <td>
@@ -222,26 +235,6 @@ const username = ref(route.query.username as string || '')
 const currentPage = ref(1)
 const pageSize = ref(20)
 const loading = ref(false)
-const problemMapping = ref<Record<string, string>>({})
-
-const fetchContestProblems = async () => {
-  if (!contestId.value) return
-  try {
-    const response = await fetch(`/api/contests/problems/${contestId.value}`, {
-      headers: { Authorization: `Bearer ${userStore.token}` }
-    })
-    const data = await response.json()
-    if (data.code === 200 && data.data.problems) {
-      const mapping: Record<string, string> = {}
-      data.data.problems.forEach((p: any, index: number) => {
-        mapping[p.id] = String.fromCharCode(65 + index)
-      })
-      problemMapping.value = mapping
-    }
-  } catch (e) {
-    console.error(e)
-  }
-}
 
 // 计算总页数
 const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
@@ -322,30 +315,15 @@ const fetchSubmissions = async () => {
       throw new Error('获取提交记录失败')
     }
 
-    // 预先获取比赛题目映射
-    if (contestId.value) {
-      await fetchContestProblems()
-    } else {
-      problemMapping.value = {}
-    }
-
     const data = await response.json()
     if (data.code === 200) {
-      // 保存原始数据
-      allSubmissions.value = data.data.submissions.map((submission: Partial<Submission>) => ({
-        ...submission,
-        ID: submission.ID,
-        ProblemID: submission.ProblemID,
-        Language: submission.Language,
-        Status: submission.Status,
-        TimeUsed: submission.TimeUsed,
-        MemoryUsed: submission.MemoryUsed,
-        SubmitTime: submission.SubmitTime,
-        problemTitle: submission.problemTitle,
-        username: submission.username,
-        userAvatar: submission.userAvatar,
-        displayId: (contestId.value && submission.ProblemID && problemMapping.value[submission.ProblemID]) ? problemMapping.value[submission.ProblemID] : undefined
-      }))
+      // 直接使用后端返回的数据（已包含displayId）
+      allSubmissions.value = data.data.submissions.map((submission: any) => {
+        return {
+          ...submission, // 先展开所有字段
+          displayId: submission.displayId || submission.DisplayID // 兼容大小写
+        } as Submission
+      })
 
       // 应用状态筛选
       let filteredData = [...allSubmissions.value]
@@ -442,7 +420,13 @@ watch(
 )
 
 // 修改 handleSearch 函数
-const handleSearch = () => {
+const handleSearch = async () => {
+  // 如果填写了题目编号但没有比赛ID，提示错误
+  if (problemId.value && !contestId.value) {
+    appStore.showNotification('error', '请先输入比赛ID才能按题目编号筛选')
+    return
+  }
+  
   // 构建查询参数
   const query: Record<string, string> = {}
 
@@ -450,8 +434,16 @@ const handleSearch = () => {
   if (username.value) {
     query.username = username.value
   }
+  
+  // 如果有比赛ID和题目编号，使用problemIndex参数（后端会自动转换）
   if (problemId.value) {
-    query.problemId = problemId.value
+    if (contestId.value) {
+      // 比赛内使用problemIndex参数（题目序号）
+      query.problemIndex = problemId.value
+    } else {
+      // 非比赛使用原始problemId
+      query.problemId = problemId.value
+    }
   }
   if (contestId.value) {
     query.contestId = contestId.value
@@ -984,6 +976,31 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 0.8rem;
+}
+
+/* 比赛ID徽章样式 */
+.contest-id-badge {
+  padding: 0.4rem 0.8rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-block;
+  text-align: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  border: 1px solid rgba(102, 126, 234, 0.4);
+  box-shadow: 0 6px 14px rgba(102, 126, 234, 0.25);
+  transition: all 0.3s ease;
+}
+
+.contest-id-badge:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(102, 126, 234, 0.3);
+}
+
+.no-contest-badge {
+  color: var(--text-gray);
+  opacity: 0.5;
 }
 
 /* 题号徽章样式 */

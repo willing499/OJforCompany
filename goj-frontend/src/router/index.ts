@@ -126,6 +126,14 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/admin/problem/AddProblem.vue'),
       },
       {
+        path: 'problem/add-exam',
+        component: () => import('@/views/admin/problem/AddExamQuestion.vue'),
+      },
+      {
+        path: 'problem/import-exam',
+        component: () => import('@/views/admin/problem/ImportExamQuestions.vue'),
+      },
+      {
         path: 'problem/manage',
         component: () => import('@/views/admin/problem/ManageProblems.vue'),
       },

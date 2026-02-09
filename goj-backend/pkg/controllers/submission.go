@@ -17,13 +17,14 @@ import (
 
 // 提交代码请求
 type SubmitRequest struct {
-	ProblemID string `json:"problemId" binding:"required"`
-	Language  string `json:"language" binding:"required"`
-	Code      string `json:"code" binding:"required"`
-	ContestID string `json:"contestId"`
+	ProblemID  string `json:"problemId" binding:"required"`
+	Language   string `json:"language"` // 编程题必填
+	Code       string `json:"code"`     // 编程题必填
+	ContestID  string `json:"contestId"`
+	UserAnswer string `json:"userAnswer"` // 选择题/填空题必填
 }
 
-// CreateSubmission 处理代码提交
+// CreateSubmission 处理代码提交（兼容编程题、选择题、填空题）
 func CreateSubmission(c *gin.Context) {
 	var req SubmitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -36,12 +37,37 @@ func CreateSubmission(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[Submission] New submission received - ProblemID: %s, Language: %s, CodeLength: %d",
-		req.ProblemID, req.Language, len(req.Code))
-
 	// 获取用户ID
 	userID := c.GetUint("userID")
-	log.Printf("[Submission] User ID: %d", userID)
+
+	// 检查题目类型
+	var examQuestion models.ExamQuestion
+	isExamQuestion := false
+	if err := config.DB.Where("problem_id = ?", req.ProblemID).First(&examQuestion).Error; err == nil {
+		isExamQuestion = true
+		log.Printf("[Submission] Exam question detected - Type: %s, ProblemID: %s",
+			examQuestion.QuestionType, req.ProblemID)
+	}
+
+	// 如果是选择题/填空题，使用专门的提交逻辑
+	if isExamQuestion && (examQuestion.QuestionType == models.QuestionTypeChoice ||
+		examQuestion.QuestionType == models.QuestionTypeBlank) {
+		submitExamQuestionAnswer(c, req, userID, examQuestion)
+		return
+	}
+
+	// 编程题的原有逻辑
+	if req.Language == "" || req.Code == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "编程题必须提供language和code",
+			"data":    nil,
+		})
+		return
+	}
+
+	log.Printf("[Submission] New programming submission - ProblemID: %s, Language: %s, CodeLength: %d",
+		req.ProblemID, req.Language, len(req.Code))
 
 	// 验证比赛权限 (Company Mode)
 	if req.ContestID != "" {
@@ -404,5 +430,112 @@ func GetSubmissionDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": response,
+	})
+}
+
+// submitExamQuestionAnswer 处理选择题/填空题的提交
+func submitExamQuestionAnswer(c *gin.Context, req SubmitRequest, userID uint, examQuestion models.ExamQuestion) {
+	if req.UserAnswer == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    400,
+			"message": "选择题/填空题必须提供userAnswer",
+			"data":    nil,
+		})
+		return
+	}
+
+	log.Printf("[Submission] Exam answer submission - ProblemID: %s, Answer: %s",
+		req.ProblemID, req.UserAnswer)
+
+	// 验证比赛权限（如果有）
+	var contestID uint
+	if req.ContestID != "" {
+		var contest models.Contest
+		if err := config.DB.First(&contest, "id = ?", req.ContestID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "考试不存在"})
+			return
+		}
+		// Contest.ID是string类型，需要转换为uint
+		contestIDVal, err := strconv.ParseUint(contest.ID, 10, 64)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "考试ID格式错误"})
+			return
+		}
+		contestID = uint(contestIDVal)
+
+		// 检查时间
+		now := time.Now()
+		if now.Before(contest.StartTime) {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "考试尚未开始"})
+			return
+		}
+		if now.After(contest.EndTime) {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "考试已结束"})
+			return
+		}
+
+		// 检查权限（私有考试）
+		if contest.Role != "public" {
+			var cu models.ContestUser
+			if err := config.DB.Where("contest_id = ? AND user_id = ?", req.ContestID, userID).First(&cu).Error; err != nil {
+				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权提交到此考试"})
+				return
+			}
+			if cu.Status == "submitted" {
+				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "已交卷，无法提交"})
+				return
+			}
+		}
+	}
+
+	// 检查是否已经提交过
+	var existingAnswer models.UserExamAnswer
+	result := config.DB.Where("exam_id = ? AND user_id = ? AND problem_id = ?",
+		contestID, userID, req.ProblemID).First(&existingAnswer)
+
+	submitTime := time.Now().Unix()
+
+	if result.Error == nil {
+		// 更新已有答案
+		existingAnswer.UserAnswer = req.UserAnswer
+		existingAnswer.SubmitTime = submitTime
+		if err := config.DB.Save(&existingAnswer).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "保存答案失败",
+				"data":    nil,
+			})
+			return
+		}
+	} else {
+		// 创建新答案记录
+		answer := models.UserExamAnswer{
+			ExamID:     contestID,
+			UserID:     userID,
+			ProblemID:  req.ProblemID,
+			UserAnswer: req.UserAnswer,
+			IsCorrect:  nil, // 考试结束后才判定
+			Score:      0,
+			SubmitTime: submitTime,
+		}
+
+		if err := config.DB.Create(&answer).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "保存答案失败",
+				"data":    nil,
+			})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "答案已提交",
+		"data": gin.H{
+			"problemId":    req.ProblemID,
+			"submitTime":   submitTime,
+			"questionType": examQuestion.QuestionType,
+		},
 	})
 }

@@ -24,6 +24,8 @@ func AutoMigrate() error {
 		&models.RatingHistory{},
 		&models.WebsiteSetting{},
 		&models.ContestUser{},
+		&models.ExamQuestion{},
+		&models.UserExamAnswer{},
 	); err != nil {
 		log.Printf("Failed to migrate database: %v", err)
 		return err

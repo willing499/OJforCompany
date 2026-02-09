@@ -77,6 +77,10 @@
                   <el-button @click="handleAddProblem">添加</el-button>
                 </template>
               </el-input>
+              <el-button type="success" @click="showProblemSelector">
+                <el-icon><Plus /></el-icon>
+                图形化选择题目
+              </el-button>
               <el-button type="danger" @click="clearProblems" :disabled="!formData.problems.length">
                 清空全部
               </el-button>
@@ -116,6 +120,90 @@
         </div>
       </div>
     </div>
+
+    <!-- 题目选择对话框 -->
+    <el-dialog
+      v-model="problemSelectorVisible"
+      title="选择题目"
+      width="80%"
+      :close-on-click-modal="false"
+    >
+      <div class="problem-selector">
+        <div class="selector-toolbar">
+          <el-input
+            v-model="problemSearch"
+            placeholder="搜索题目标题或ID..."
+            style="width: 300px"
+            clearable
+            @input="searchProblems"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+          <el-select
+            v-model="questionTypeFilter"
+            placeholder="题型筛选"
+            style="width: 150px"
+            clearable
+            @change="filterProblems"
+          >
+            <el-option label="全部题型" value="" />
+            <el-option label="编程题" value="PROGRAM" />
+            <el-option label="选择题" value="CHOICE" />
+            <el-option label="填空题" value="BLANK" />
+          </el-select>
+          <div class="selected-count">
+            已选择 {{ selectedProblems.length }} 题
+          </div>
+        </div>
+
+        <el-table
+          :data="availableProblemsList"
+          v-loading="problemsLoading"
+          height="400"
+          @selection-change="handleSelectionChange"
+        >
+          <el-table-column type="selection" width="55" />
+          <el-table-column prop="id" label="题目ID" width="100" />
+          <el-table-column prop="title" label="题目标题" min-width="200" />
+          <el-table-column label="题型" width="100">
+            <template #default="{ row }">
+              <el-tag
+                :type="row.questionType === 'CHOICE' ? 'warning' : row.questionType === 'BLANK' ? 'success' : 'info'"
+                size="small"
+              >
+                {{ row.questionType === 'CHOICE' ? '选择题' : row.questionType === 'BLANK' ? '填空题' : '编程题' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="difficulty" label="难度" width="120">
+            <template #default="{ row }">
+              <span class="difficulty-stars">{{ '★'.repeat(row.difficulty || 1) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="selector-pagination">
+          <el-pagination
+            v-model:current-page="problemCurrentPage"
+            v-model:page-size="problemPageSize"
+            :total="problemTotal"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next"
+            @current-change="fetchAvailableProblems"
+            @size-change="fetchAvailableProblems"
+          />
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="problemSelectorVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmAddProblems">
+          确认添加 ({{ selectedProblems.length }})
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -124,6 +212,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/modules/user'
 import { ElMessage } from 'element-plus'
+import { Plus, Search } from '@element-plus/icons-vue'
 import { marked } from 'marked'
 
 const router = useRouter()
@@ -143,12 +232,16 @@ const formData = ref({
   duration: 0,
 })
 
-// 可用题目列表（这里需要从后端获取）
-const availableProblems = ref([
-  { id: '10001', title: '示例题目1' },
-  { id: '10002', title: '示例题目2' },
-  // ... 更多题目
-])
+// 题目选择器状态
+const problemSelectorVisible = ref(false)
+const problemsLoading = ref(false)
+const availableProblemsList = ref<any[]>([])
+const selectedProblems = ref<any[]>([])
+const problemSearch = ref('')
+const questionTypeFilter = ref('')
+const problemCurrentPage = ref(1)
+const problemPageSize = ref(20)
+const problemTotal = ref(0)
 
 // Markdown预览
 const renderedContent = computed(() => {
@@ -229,6 +322,82 @@ const handleRemoveProblem = (problem: string) => {
 // 清空所有题目
 const clearProblems = () => {
   formData.value.problems = []
+}
+
+// 显示题目选择器
+const showProblemSelector = () => {
+  problemSelectorVisible.value = true
+  fetchAvailableProblems()
+}
+
+// 获取可用题目列表
+const fetchAvailableProblems = async () => {
+  problemsLoading.value = true
+  try {
+    const params = new URLSearchParams({
+      page: problemCurrentPage.value.toString(),
+      pageSize: problemPageSize.value.toString(),
+      search: problemSearch.value,
+    })
+    
+    if (questionTypeFilter.value) {
+      params.append('questionType', questionTypeFilter.value)
+    }
+    
+    const response = await fetch(
+      `/api/admin/problems?${params.toString()}`,
+      {
+        headers: {
+          Authorization: `Bearer ${userStore.token}`,
+        },
+      },
+    )
+
+    if (!response.ok) {
+      throw new Error('获取题目列表失败')
+    }
+
+    const data = await response.json()
+    if (data.code === 200 && data.data) {
+      availableProblemsList.value = data.data.problems
+      problemTotal.value = data.data.total
+    } else {
+      throw new Error(data.message || '获取题目列表失败')
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '获取题目列表失败')
+  } finally {
+    problemsLoading.value = false
+  }
+}
+
+// 搜索题目
+const searchProblems = () => {
+  problemCurrentPage.value = 1
+  fetchAvailableProblems()
+}
+
+// 筛选题目
+const filterProblems = () => {
+  problemCurrentPage.value = 1
+  fetchAvailableProblems()
+}
+
+// 处理选择变化
+const handleSelectionChange = (selection: any[]) => {
+  selectedProblems.value = selection
+}
+
+// 确认添加题目
+const confirmAddProblems = () => {
+  selectedProblems.value.forEach((problem) => {
+    if (!formData.value.problems.includes(problem.id)) {
+      formData.value.problems.push(problem.id)
+    }
+  })
+  ElMessage.success(`成功添加 ${selectedProblems.value.length} 个题目`)
+  problemSelectorVisible.value = false
+  selectedProblems.value = []
 }
 
 // 保存比赛
@@ -398,5 +567,38 @@ onMounted(() => {
 :deep(.el-date-picker),
 :deep(.el-time-picker) {
   width: 100%;
+}
+
+/* 题目选择器样式 */
+.problem-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.selector-toolbar {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  background: var(--slate-50);
+  border-radius: 8px;
+}
+
+.selected-count {
+  margin-left: auto;
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.selector-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.difficulty-stars {
+  color: #f39c12;
+  font-size: 14px;
 }
 </style>

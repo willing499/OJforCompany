@@ -25,7 +25,9 @@
             <el-icon><Grid /></el-icon>
             <span>题目管理</span>
           </template>
-          <el-menu-item index="/admin/problem/add">添加题目</el-menu-item>
+          <el-menu-item index="/admin/problem/add">添加编程题</el-menu-item>
+          <el-menu-item index="/admin/problem/add-exam">添加选择/填空题</el-menu-item>
+          <el-menu-item index="/admin/problem/import-exam">批量导入选择/填空题</el-menu-item>
           <el-menu-item index="/admin/problem/manage">管理题目</el-menu-item>
           <el-menu-item index="/admin/problem/import-export">导入导出</el-menu-item>
         </el-sub-menu>

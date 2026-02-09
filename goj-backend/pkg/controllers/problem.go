@@ -21,13 +21,14 @@ import (
 
 // 获取题目列表的请求参数
 type ProblemListParams struct {
-	Page       int    `form:"page,default=1"`
-	PageSize   int    `form:"pageSize,default=20"`
-	Search     string `form:"search"`
-	Difficulty int    `form:"difficulty"`
-	Language   string `form:"language"`
-	SortBy     string `form:"sortBy,default=id"`
-	SortOrder  string `form:"sortOrder,default=asc"`
+	Page         int    `form:"page,default=1"`
+	PageSize     int    `form:"pageSize,default=20"`
+	Search       string `form:"search"`
+	Difficulty   int    `form:"difficulty"`
+	Language     string `form:"language"`
+	QuestionType string `form:"questionType"`
+	SortBy       string `form:"sortBy,default=id"`
+	SortOrder    string `form:"sortOrder,default=asc"`
 }
 
 // 添加题目请求结构
@@ -123,6 +124,11 @@ func GetProblems(c *gin.Context) {
 	// 语言筛选
 	if params.Language != "" {
 		query = query.Where("languages LIKE ?", "%"+params.Language+"%")
+	}
+
+	// 题型筛选
+	if params.QuestionType != "" {
+		query = query.Where("question_type = ?", params.QuestionType)
 	}
 
 	// 计算总数
@@ -584,8 +590,16 @@ func GetProblemDetail(c *gin.Context) {
 	}
 
 	var fullProblem struct {
-		Content string   `json:"content"`
-		Tags    []string `json:"tags"`
+		Content        string            `json:"content"`
+		Tags           []string          `json:"tags"`
+		QuestionType   string            `json:"questionType"`
+		Score          int               `json:"score"`
+		ChoiceType     string            `json:"choiceType"`
+		Options        map[string]string `json:"options"`
+		CorrectAnswer  string            `json:"correctAnswer"`
+		CorrectAnswers []string          `json:"correctAnswers"`
+		CaseSensitive  bool              `json:"caseSensitive"`
+		BlankCount     int               `json:"blankCount"`
 	}
 
 	if err := json.Unmarshal(data, &fullProblem); err != nil {
@@ -598,6 +612,13 @@ func GetProblemDetail(c *gin.Context) {
 		return
 	}
 	log.Printf("Debug - Successfully parsed problem data")
+
+	// 检查是否是考试题目（选择题/填空题）
+	var examQuestion models.ExamQuestion
+	isExamQuestion := false
+	if err := config.DB.Where("problem_id = ?", problemID).First(&examQuestion).Error; err == nil {
+		isExamQuestion = true
+	}
 
 	// 组合返回数据
 	response := gin.H{
@@ -615,6 +636,22 @@ func GetProblemDetail(c *gin.Context) {
 		"submissionCount": problem.SubmissionCount,
 		"status":          status,
 		"useSPJ":          problem.UseSPJ,
+	}
+
+	// 如果是考试题目，添加额外字段
+	if isExamQuestion {
+		response["questionType"] = examQuestion.QuestionType
+		response["score"] = fullProblem.Score
+
+		if examQuestion.QuestionType == models.QuestionTypeChoice && examQuestion.ChoiceDetail != nil {
+			response["choiceType"] = examQuestion.ChoiceDetail.ChoiceType
+			response["options"] = examQuestion.ChoiceDetail.Options
+			// 不返回正确答案给前端（仅在考试结束后通过专门接口返回）
+		} else if examQuestion.QuestionType == models.QuestionTypeBlank && examQuestion.BlankDetail != nil {
+			response["blankCount"] = examQuestion.BlankDetail.BlankCount
+			response["caseSensitive"] = examQuestion.BlankDetail.CaseSensitive
+			// 不返回正确答案给前端
+		}
 	}
 	log.Printf("Debug - Final status in response: %s", status)
 
@@ -1160,8 +1197,16 @@ func GetContestProblem(c *gin.Context) {
 	}
 
 	var fullProblem struct {
-		Content string   `json:"content"`
-		Tags    []string `json:"tags"`
+		Content        string            `json:"content"`
+		Tags           []string          `json:"tags"`
+		QuestionType   string            `json:"questionType"`
+		Score          int               `json:"score"`
+		ChoiceType     string            `json:"choiceType"`
+		Options        map[string]string `json:"options"`
+		CorrectAnswer  string            `json:"correctAnswer"`
+		CorrectAnswers []string          `json:"correctAnswers"`
+		CaseSensitive  bool              `json:"caseSensitive"`
+		BlankCount     int               `json:"blankCount"`
 	}
 
 	if err := json.Unmarshal(data, &fullProblem); err != nil {
@@ -1174,6 +1219,13 @@ func GetContestProblem(c *gin.Context) {
 		return
 	}
 	log.Printf("Debug - Successfully parsed problem data")
+
+	// 检查是否是考试题目（选择题/填空题）
+	var examQuestion models.ExamQuestion
+	isExamQuestion := false
+	if err := config.DB.Where("problem_id = ?", problemID).First(&examQuestion).Error; err == nil {
+		isExamQuestion = true
+	}
 
 	// 组合返回数据
 	response := gin.H{
@@ -1191,6 +1243,23 @@ func GetContestProblem(c *gin.Context) {
 		"submissionCount": problem.SubmissionCount,
 		"status":          status,
 	}
+
+	// 如果是考试题目，添加额外字段
+	if isExamQuestion {
+		response["questionType"] = examQuestion.QuestionType
+		response["score"] = fullProblem.Score
+
+		if examQuestion.QuestionType == models.QuestionTypeChoice && examQuestion.ChoiceDetail != nil {
+			response["choiceType"] = examQuestion.ChoiceDetail.ChoiceType
+			response["options"] = examQuestion.ChoiceDetail.Options
+			// 不返回正确答案（考试结束后通过专门接口返回）
+		} else if examQuestion.QuestionType == models.QuestionTypeBlank && examQuestion.BlankDetail != nil {
+			response["blankCount"] = examQuestion.BlankDetail.BlankCount
+			response["caseSensitive"] = examQuestion.BlankDetail.CaseSensitive
+			// 不返回正确答案
+		}
+	}
+
 	log.Printf("Debug - Final status in response: %s", status)
 
 	c.JSON(http.StatusOK, gin.H{

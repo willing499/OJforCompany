@@ -6,6 +6,12 @@
         <div class="search-box">
           <input v-model="searchQuery" type="text" placeholder="搜索题目内容..." />
         </div>
+        <el-select v-model="questionTypeFilter" placeholder="题型筛选" style="width: 150px" clearable>
+          <el-option label="全部" value="" />
+          <el-option label="编程题" value="PROGRAM" />
+          <el-option label="选择题" value="CHOICE" />
+          <el-option label="填空题" value="BLANK" />
+        </el-select>
         <div>
           <button @click="debounceSearch" class="page-btn">搜索</button>
         </div>
@@ -18,6 +24,17 @@
           <template #default="{ row }">
             <el-tag :type="row.role === 'admin' ? 'danger' : 'success'" size="small">
               {{ row.role === 'admin' ? '管理' : '公开' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="题型" width="100">
+          <template #default="{ row }">
+            <el-tag 
+              :type="getQuestionTypeTagType(row.questionType)" 
+              size="small"
+            >
+              {{ getQuestionTypeLabel(row.questionType) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -105,6 +122,7 @@ interface Problem {
   id: number
   title: string
   role: 'admin' | 'public'
+  questionType?: string
 }
 
 interface ApiResponse<T> {
@@ -125,6 +143,7 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const searchQuery = ref('')
+const questionTypeFilter = ref('')
 const deleting = ref(false)
 
 
@@ -148,8 +167,18 @@ const displayedPages = computed(() => {
 const fetchProblems = async () => {
   loading.value = true
   try {
+    const params = new URLSearchParams({
+      page: currentPage.value.toString(),
+      pageSize: pageSize.value.toString(),
+      search: searchQuery.value,
+    })
+    
+    if (questionTypeFilter.value) {
+      params.append('questionType', questionTypeFilter.value)
+    }
+    
     const response = await fetch(
-      `/api/admin/problems?page=${currentPage.value}&pageSize=${pageSize.value}&search=${searchQuery.value}`,
+      `/api/admin/problems?${params.toString()}`,
       {
         headers: {
           Authorization: `Bearer ${userStore.token}`,
@@ -173,6 +202,22 @@ const fetchProblems = async () => {
   } finally {
     loading.value = false
   }
+}
+
+// 获取题型标签类型
+const getQuestionTypeTagType = (type?: string) => {
+  if (!type || type === 'PROGRAM') return 'info'
+  if (type === 'CHOICE') return 'warning'
+  if (type === 'BLANK') return 'success'
+  return 'info'
+}
+
+// 获取题型标签文字
+const getQuestionTypeLabel = (type?: string) => {
+  if (!type || type === 'PROGRAM') return '编程题'
+  if (type === 'CHOICE') return '选择题'
+  if (type === 'BLANK') return '填空题'
+  return '编程题'
 }
 
 // 搜索防抖

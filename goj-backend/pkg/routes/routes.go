@@ -75,7 +75,8 @@ func SetupRoutes(r *gin.Engine) {
 		// 提交相关路由
 		protected.GET("/submissions", controllers.GetSubmissions)         // 通用查询，支持所有查询参数
 		protected.GET("/submission/:ID", controllers.GetSubmissionDetail) // 获取单个提交
-		protected.POST("/submit", controllers.CreateSubmission)           // 创建提
+		protected.POST("/submit", controllers.CreateSubmission)           // 创建提交（兼容编程题）
+		protected.POST("/submit/exam", controllers.SubmitExamAnswer)      // 提交考试答案（选择题/填空题）
 
 		// 用户相关路由
 		protected.GET("/user/profile", auth.GetProfile)
@@ -87,10 +88,15 @@ func SetupRoutes(r *gin.Engine) {
 		protected.GET("/users/:username/solved-problems", auth.GetUserSolvedProblems)
 		protected.GET("/users/:username/contests", auth.GetUserContests)
 
-		// 题目相关路由
+		// 题目相关路由（统一接口）
 		protected.POST("/problems/add", controllers.AddProblem)
+		protected.POST("/problems/exam/add", controllers.CreateExamQuestion) // 创建考试题目（选择题/填空题）
 		protected.GET("/problems", controllers.GetProblems)
 		protected.GET("/problems/:id", controllers.GetProblemDetail)
+
+		// 考试相关路由
+		protected.GET("/exam/:contestId/answers", controllers.GetExamAnswers)  // 获取考试答案
+		protected.POST("/exam/:contestId/judge", controllers.JudgeExamAnswers) // 判题（考试结束时）
 
 		// 比赛相关路由
 		protected.GET("/contests", controllers.GetContests)

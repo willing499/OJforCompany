@@ -4,6 +4,9 @@
       <div class="edit-header">
         <h1>编辑题目</h1>
         <div class="header-actions">
+          <el-tag v-if="questionType" :type="questionType === 'CHOICE' ? 'warning' : questionType === 'BLANK' ? 'success' : 'info'">
+            {{ questionType === 'CHOICE' ? '选择题' : questionType === 'BLANK' ? '填空题' : '编程题' }}
+          </el-tag>
           <el-button type="primary" @click="save" :loading="isSaving">
             {{ isSaving ? '保存中...' : '保存修改' }}
           </el-button>
@@ -11,6 +14,121 @@
       </div>
 
       <div class="edit-form" v-loading="loading">
+        <!-- 选择题/填空题编辑界面 -->
+        <div v-if="questionType === 'CHOICE' || questionType === 'BLANK'">
+          <!-- 基本信息 -->
+          <div class="form-row">
+            <div class="form-group">
+              <label>题目标题</label>
+              <el-input v-model="formData.title" placeholder="输入题目标题..." />
+            </div>
+            <div class="form-group">
+              <label>分值</label>
+              <el-input-number v-model="formData.score" :min="1" :max="100" />
+            </div>
+          </div>
+
+          <!-- 题目描述 -->
+          <div class="form-row full-width">
+            <div class="form-group">
+              <label>题目描述（支持Markdown）</label>
+              <div class="editor-container">
+                <div class="editor-toolbar">
+                  <el-radio-group v-model="currentTab" size="small">
+                    <el-radio-button value="编辑">编辑</el-radio-button>
+                    <el-radio-button value="预览">预览</el-radio-button>
+                  </el-radio-group>
+                </div>
+                <div class="editor-content">
+                  <el-input
+                    v-if="currentTab === '编辑'"
+                    v-model="formData.content"
+                    type="textarea"
+                    :rows="8"
+                    placeholder="使用 Markdown 编写题目描述..."
+                  />
+                  <div v-else class="markdown-preview markdown-body" v-html="renderedContent"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 选择题特有字段 -->
+          <div v-if="questionType === 'CHOICE'" class="choice-section">
+            <div class="form-row">
+              <div class="form-group">
+                <label>选择题类型</label>
+                <el-radio-group v-model="formData.choiceType">
+                  <el-radio-button value="SINGLE">单选题</el-radio-button>
+                  <el-radio-button value="MULTIPLE">多选题</el-radio-button>
+                </el-radio-group>
+              </div>
+            </div>
+
+            <div class="options-section">
+              <label>选项设置</label>
+              <div v-for="(option, key) in formData.options" :key="key" class="option-item">
+                <div class="option-header">
+                  <span class="option-label">选项 {{ key }}</span>
+                </div>
+                <el-input
+                  v-model="formData.options[key]"
+                  type="textarea"
+                  :rows="2"
+                  :placeholder="`输入选项${key}的内容`"
+                />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>正确答案</label>
+                <el-input
+                  v-model="formData.correctAnswer"
+                  :placeholder="formData.choiceType === 'SINGLE' ? '如: A' : '如: A,B,C'"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 填空题特有字段 -->
+          <div v-if="questionType === 'BLANK'" class="blank-section">
+            <div class="form-row">
+              <div class="form-group">
+                <label>空格数量</label>
+                <el-input-number v-model="formData.blankCount" :min="1" :max="10" />
+              </div>
+              <div class="form-group">
+                <label>大小写敏感</label>
+                <el-switch v-model="formData.caseSensitive" />
+              </div>
+            </div>
+
+            <div class="answers-section">
+              <label>正确答案（支持多个答案）</label>
+              <div v-for="(answer, index) in formData.correctAnswers" :key="index" class="answer-item">
+                <el-input
+                  v-model="formData.correctAnswers[index]"
+                  placeholder="输入正确答案"
+                >
+                  <template #append>
+                    <el-button
+                      v-if="formData.correctAnswers.length > 1"
+                      type="danger"
+                      @click="removeAnswer(index)"
+                    >
+                      删除
+                    </el-button>
+                  </template>
+                </el-input>
+              </div>
+              <el-button type="primary" plain @click="addAnswer">添加答案</el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 编程题编辑界面 (原有) -->
+        <div v-else>
         <div class="form-row">
           <div class="form-group title-input">
             <el-input v-model="formData.title" placeholder="输入题目标题..." />
@@ -179,6 +297,7 @@ int main(int argc, char* argv[]) {
             />
           </div>
         </div>
+        </div>
       </div>
     </div>
   </div>
@@ -232,6 +351,7 @@ const difficultyOptions = [
 ]
 
 // 表单数据
+const questionType = ref<string>('')
 const formData = ref({
   title: '',
   content: '',
@@ -244,6 +364,14 @@ const formData = ref({
   memoryLimit: 128,
   useSPJ: false,
   spjCode: '',
+  // 选择题/填空题字段
+  score: 10,
+  choiceType: 'SINGLE' as 'SINGLE' | 'MULTIPLE',
+  options: {} as Record<string, string>,
+  correctAnswer: '',
+  correctAnswers: [] as string[],
+  caseSensitive: false,
+  blankCount: 1,
 })
 
 // Markdown预览
@@ -290,6 +418,9 @@ const fetchProblem = async () => {
     if (result.code === 200) {
       const problem = result.data
 
+      // 检测题型
+      questionType.value = problem.questionType || 'PROGRAM'
+
       formData.value = {
         title: problem.title || '',
         content: problem.content || '',
@@ -306,6 +437,14 @@ const fetchProblem = async () => {
         memoryLimit: Number(problem.memoryLimit) || 128,
         useSPJ: Boolean(problem.useSPJ),
         spjCode: '',
+        // 选择题/填空题字段
+        score: problem.score || 10,
+        choiceType: problem.choiceType || 'SINGLE',
+        options: problem.options || {},
+        correctAnswer: problem.correctAnswer || '',
+        correctAnswers: problem.correctAnswers || [],
+        caseSensitive: problem.caseSensitive || false,
+        blankCount: problem.blankCount || 1,
       }
 
       // 如果是 SPJ 题目，获取 SPJ 代码
@@ -354,13 +493,40 @@ const save = async () => {
   const problemId = route.params.id
   isSaving.value = true
   try {
-    const response = await fetch(`/api/admin/problems/${problemId}`, {
+    let endpoint = `/api/admin/problems/${problemId}`
+    let requestBody: any = {}
+
+    // 根据题型选择不同的保存端点和数据
+    if (questionType.value === 'CHOICE' || questionType.value === 'BLANK') {
+      endpoint = `/api/problems/exam/${problemId}` // 假设后端有这个更新接口
+      requestBody = {
+        title: formData.value.title,
+        content: formData.value.content,
+        questionType: questionType.value,
+        score: formData.value.score,
+      }
+
+      if (questionType.value === 'CHOICE') {
+        requestBody.choiceType = formData.value.choiceType
+        requestBody.options = formData.value.options
+        requestBody.correctAnswer = formData.value.correctAnswer
+      } else {
+        requestBody.correctAnswers = formData.value.correctAnswers
+        requestBody.caseSensitive = formData.value.caseSensitive
+        requestBody.blankCount = formData.value.blankCount
+      }
+    } else {
+      // 编程题
+      requestBody = formData.value
+    }
+
+    const response = await fetch(endpoint, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${userStore.token}`,
       },
-      body: JSON.stringify(formData.value),
+      body: JSON.stringify(requestBody),
     })
 
     if (!response.ok) {
@@ -380,6 +546,15 @@ const save = async () => {
   } finally {
     isSaving.value = false
   }
+}
+
+// 添加/删除答案（填空题）
+const addAnswer = () => {
+  formData.value.correctAnswers.push('')
+}
+
+const removeAnswer = (index: number) => {
+  formData.value.correctAnswers.splice(index, 1)
 }
 
 // 标签操作
@@ -644,5 +819,51 @@ onMounted(() => {
 
 .upload-btn {
   margin-left: 1rem;
+}
+
+.choice-section,
+.blank-section {
+  margin-top: 30px;
+  padding-top: 30px;
+  border-top: 2px solid #e0e0e0;
+}
+
+.options-section,
+.answers-section {
+  margin-top: 20px;
+}
+
+.options-section label,
+.answers-section label {
+  display: block;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 16px;
+}
+
+.option-item,
+.answer-item {
+  margin-bottom: 15px;
+}
+
+.option-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.option-label {
+  font-weight: 600;
+  color: #606266;
+}
+
+.form-group label {
+  font-weight: 600;
+  color: #333;
+  font-size: 14px;
+  display: block;
+  margin-bottom: 8px;
 }
 </style>

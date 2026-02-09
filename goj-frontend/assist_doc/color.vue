@@ -4,8 +4,8 @@
     [TiGER Web 官方设计规范]
     来源: tiger_web/app/index.html (Tailwind Configuration)
     ========================================================================== */
-      /* 1. 核心品牌色 (Brand Blue) - 用于 Logo、按钮、高亮 */
-    --c50: #f0f7ff;/* 最浅蓝，用于极淡背景 */
+    /* 1. 核心品牌色 (Brand Blue) - 用于 Logo、按钮、高亮 */
+    --c50: #f0f7ff;/* 最浅蓝，用于常规背景 */
     --c100: #e0f0fe;
     --c200: #bae2fd;
     --c300: #7ccbfd;

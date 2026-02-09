@@ -369,10 +369,10 @@ onUnmounted(() => {
 .welcome-panel {
   margin-bottom: 2rem;
   padding: 2rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .welcome-content {
@@ -399,9 +399,9 @@ onUnmounted(() => {
 }
 
 .stat-card {
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .card-header {
@@ -409,7 +409,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-size: 1.1rem;
-  color: var(--text-light);
+  color: var(--c950);
   justify-content: space-between;
 }
 
@@ -425,8 +425,8 @@ onUnmounted(() => {
 
 :deep(.el-card) {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  color: var(--c950);
 }
 
 :deep(.el-card__header) {
@@ -440,13 +440,13 @@ onUnmounted(() => {
 .section-title {
   font-size: 1.5rem;
   margin-bottom: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .subsection-title {
   font-size: 1.2rem;
   margin: 1.5rem 0 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .stat-row {
@@ -461,11 +461,11 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   margin-bottom: 0.5rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 :deep(.el-progress-dashboard__text) {
-  color: var(--text-light) !important;
+  color: var(--c950) !important;
 }
 
 .detail-list.horizontal {

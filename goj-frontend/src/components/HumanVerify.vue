@@ -125,8 +125,10 @@ const removeEvents = () => {
   width: 100%;
   height: 100%;
   position: relative;
-  background: var(--nav-bg-light);
+  background: var(--slate-100);
   border-radius: 4px;
+  border: 1px solid var(--slate-200);
+  /* box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 4px 12px rgba(15, 23, 42, 0.12); */
   overflow: hidden;
   touch-action: none;
 }
@@ -135,13 +137,13 @@ const removeEvents = () => {
   position: absolute;
   width: 100%;
   height: 100%;
-  background: var(--nav-bg-light);
+  background: var(--slate-100);
 }
 
 .slider-bar {
   position: absolute;
   height: 100%;
-  background: var(--primary-color);
+  background: var(--c600);
   transition: width 0.1s;
 }
 
@@ -149,7 +151,7 @@ const removeEvents = () => {
   position: absolute;
   width: 40px;
   height: 100%;
-  background: white;
+  background: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -157,13 +159,13 @@ const removeEvents = () => {
   color: var(--text-gray);
   transition: all 0.3s;
   border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.15);
   user-select: none;
   touch-action: none;
 }
 
 .slider-button:hover {
-  background-color: #f5f5f5;
+  background-color: var(--slate-50);
 }
 
 .slider-button-success {
@@ -178,7 +180,7 @@ const removeEvents = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-gray);
+  color: var(--text-dark);
   user-select: none;
   pointer-events: none;
 }

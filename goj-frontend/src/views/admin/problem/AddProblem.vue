@@ -456,11 +456,11 @@ int main(int argc, char* argv[]) {
 .edit-container {
   max-width: 1000px;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 12px;
   padding: 2rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .edit-header {
@@ -508,7 +508,7 @@ int main(int argc, char* argv[]) {
 }
 
 .editor-container {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.2);
@@ -539,12 +539,12 @@ int main(int argc, char* argv[]) {
   padding: 1rem;
   background: rgba(0, 0, 0, 0.2);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .markdown-tips h4 {
   margin-bottom: 0.5rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .markdown-tips ul {
@@ -588,9 +588,9 @@ int main(int argc, char* argv[]) {
 .spj-section {
   margin-top: 2rem;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--slate-50);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .spj-header {
@@ -609,7 +609,7 @@ int main(int argc, char* argv[]) {
   align-items: center;
   gap: 8px;
   margin-bottom: 0.5rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .editor-header .el-icon {

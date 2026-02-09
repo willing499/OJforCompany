@@ -474,17 +474,17 @@ onMounted(() => {
   gap: 1rem;
   margin-bottom: 1rem;
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .file-list-panel {
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   padding: 1rem;
 }
 
@@ -528,7 +528,7 @@ onMounted(() => {
 }
 
 :deep(.el-table th) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table td) {
@@ -552,7 +552,7 @@ onMounted(() => {
 
 :deep(.el-alert) {
   background: transparent !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 /* 添加分页样式 */
@@ -569,7 +569,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .page-size-select {
@@ -577,7 +577,7 @@ onMounted(() => {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  color: var(--c950);
   cursor: pointer;
 }
 
@@ -594,17 +594,18 @@ onMounted(() => {
 
 .page-btn {
   padding: 0.5rem 1rem;
-  border: none;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--c950);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: var(--primary-color);
-  color: white;
+  background: var(--c50);
+  border-color: var(--c600);
+  color: var(--c600);
 }
 
 .page-btn.active {

@@ -203,7 +203,7 @@ const fetchContestInfo = async () => {
 }
 
 
-const leftWidth = ref(window.innerWidth * 0.65) // 设置初始宽度为窗口宽度的65%
+const leftWidth = ref(window.innerWidth * 0.5) // 默认将两栏宽度设为 1:1
 const minWidth = 400 // 最小宽度
 const maxWidth = window.innerWidth * 0.8 // 最大宽度设为窗口宽度的80%
 
@@ -538,13 +538,17 @@ const getDifficultyGradient = (level: number) => {
   right: 0;
   bottom: 0;
   overflow: hidden; /* 防止整个页面滚动 */
+  background: var(--slate-50);
+  color: var(--text-dark);
 }
 
 .problem-description {
   height: 100%;
   overflow-y: auto; /* 只允许左侧内容滚动 */
   padding: 2rem;
-  background: var(--bg-color);
+  background: #ffffff;
+  border-right: 1px solid var(--slate-200);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }
 
 .title-row {
@@ -562,6 +566,7 @@ const getDifficultyGradient = (level: number) => {
 
 .problem-status {
   font-size: 1.5rem;
+  color: var(--text-dark);
 }
 
 .problem-title {
@@ -580,6 +585,7 @@ const getDifficultyGradient = (level: number) => {
   margin: 0;
   font-size: 1.5rem;
   font-weight: bold;
+  color: var(--text-dark);
 }
 
 .title-actions {
@@ -590,15 +596,17 @@ const getDifficultyGradient = (level: number) => {
 .action-btn {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  background: var(--c600);
+  color: #ffffff;
   text-decoration: none;
   transition: all 0.2s;
+  border: 1px solid var(--c600);
 }
 
 .action-btn:hover {
-  background: var(--primary-color);
-  color: white;
+  background: var(--c700);
+  border-color: var(--c700);
+  color: #ffffff;
 }
 
 .problem-tags {
@@ -609,48 +617,47 @@ const getDifficultyGradient = (level: number) => {
 }
 
 .tag {
-  padding: 4px 12px;
-  border-radius: 6px;
-  background: #006996;
-  color: white;
-  font-size: 0.9rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--c100);
+  color: var(--c700);
+  font-size: 0.85rem;
   transition: all 0.3s ease;
   font-weight: 500;
-  letter-spacing: 0.3px;
-  border: none;
-  box-shadow: 0 2px 4px rgba(0, 105, 150, 0.2);
+  letter-spacing: 0.2px;
+  border: 1px solid var(--c200);
+  box-shadow: none;
 }
 
 .tag:hover {
-  background: #007bb1;
+  background: var(--c200);
   transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 105, 150, 0.3);
 }
 
 .resizer {
-  width: 4px;
+  width: 6px;
   height: 100%;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-200);
   cursor: col-resize;
   transition: background 0.2s;
 }
 
 .resizer:hover {
-  background: var(--primary-color);
+  background: var(--c600);
 }
 
 .code-editor {
   height: 100%; /* 改为100%而不是100vh */
   display: flex;
   flex-direction: column;
-  background: rgba(0, 0, 0, 0.2);
+  background: #ffffff;
   overflow: hidden; /* 确保编辑器不会滚动 */
 }
 
 .problem-header {
   margin-bottom: 2rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--slate-200);
 }
 
 .problem-meta {
@@ -658,7 +665,7 @@ const getDifficultyGradient = (level: number) => {
   justify-content: space-between;
   align-items: center;
   margin-top: 1rem;
-  color: var(--text-light);
+  color: var(--text-dark);
 }
 
 .meta-left,
@@ -671,8 +678,9 @@ const getDifficultyGradient = (level: number) => {
 .meta-right .stats {
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
   font-size: 0.9rem;
+  color: var(--text-dark);
 }
 
 .difficulty-display {
@@ -685,7 +693,7 @@ const getDifficultyGradient = (level: number) => {
 .difficulty-progress {
   width: 60px;
   height: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-200);
   border-radius: 3px;
   overflow: hidden;
   position: relative;
@@ -699,7 +707,7 @@ const getDifficultyGradient = (level: number) => {
 
 .difficulty-text {
   font-size: 0.85rem;
-  color: var(--text-light);
+  color: var(--text-dark);
   white-space: nowrap;
   min-width: 32px;
 }
@@ -716,7 +724,8 @@ const getDifficultyGradient = (level: number) => {
   display: flex;
   gap: 2rem;
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
 }
 
@@ -726,7 +735,7 @@ const getDifficultyGradient = (level: number) => {
 }
 
 .info-item .label {
-  color: var(--text-light);
+  color: var(--text-gray);
 }
 
 .editor-header {

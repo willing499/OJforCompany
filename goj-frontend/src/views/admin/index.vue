@@ -141,13 +141,21 @@ const handleSystemRestore = async () => {
   bottom: 0;
   display: flex;
   overflow: hidden; /* 防止整体滚动 */
+  /* TiGER Palette integration */
+  --c50: #f0f7ff;
+  --c600: #0284c7;  /* Primary Brand */
+  --c700: #0369a1;  /* Brand Dark */
+  --c900: #0c4a6e;  /* Deep Navy (Sidebar) */
+  --c950: #082f49;  /* Dark Text */
+  --slate-50: #F8FAFC;
+  --slate-200: #E2E8F0;
 }
 
 .sidebar {
   width: 240px;
-  background: var(--nav-bg-dark);
+  background: var(--c900);
   backdrop-filter: blur(10px);
-  color: var(--text-light);
+  color: #fff; /* Sidebar text is always light */
   flex-shrink: 0;
   overflow-y: auto; /* 允许侧边栏滚动 */
 }
@@ -161,7 +169,8 @@ const handleSystemRestore = async () => {
   font-size: 18px;
   font-weight: bold;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(0, 0, 0, 0.2);
+  color: #fff;
 }
 
 .logo .el-icon {
@@ -175,33 +184,87 @@ const handleSystemRestore = async () => {
 
 .sidebar-menu :deep(.el-menu-item),
 .sidebar-menu :deep(.el-sub-menu__title) {
-  color: var(--text-light);
-  opacity: 0.8;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .sidebar-menu :deep(.el-menu-item:hover),
 .sidebar-menu :deep(.el-sub-menu__title:hover) {
-  color: var(--text-light);
-  opacity: 1;
+  color: #fff;
   background: rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-menu :deep(.el-menu-item.is-active) {
-  color: var(--primary-color);
-  background: rgba(var(--primary-color-rgb), 0.1);
+  color: #fff;
+  background: var(--c600);
 }
 
 .main-content {
   flex: 1;
-  background: var(--nav-bg-dark);
-  backdrop-filter: blur(10px);
+  background: var(--c50); /* 浅蓝色背景 */
   overflow-y: auto; /* 允许内容区滚动 */
   padding: 20px;
+  color: var(--c950); /*全局深色字体*/
+}
+
+/* =================================================================
+   Global Overrides for Admin Content (Force Light Theme in Admin)
+   这些样式将强制覆盖子页面的组件样式，确保白色卡片+深色文字
+   ================================================================= */
+.main-content :deep(.el-card) {
+  background-color: #ffffff;
+  border: 1px solid var(--slate-200);
+  color: var(--c950);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+}
+
+.main-content :deep(.el-card__header) {
+  border-bottom: 1px solid var(--slate-200);
+  padding: 16px 20px;
+  font-weight: 600;
+  color: var(--c900);
+  background-color: #fff;
+}
+
+/* 表格样式强制修正 */
+.main-content :deep(.el-table) {
+  --el-table-bg-color: #ffffff;
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-header-bg-color: var(--slate-50);
+  --el-table-row-hover-bg-color: var(--c50);
+  --el-table-text-color: var(--c950);
+  --el-table-header-text-color: var(--c700);
+  --el-table-border-color: var(--slate-200);
+  background-color: #ffffff;
+}
+
+/* 输入框样式修正 */
+.main-content :deep(.el-input__wrapper),
+.main-content :deep(.el-textarea__inner) {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 1px var(--slate-200) inset;
+  color: var(--c950);
+}
+
+.main-content :deep(.el-input__wrapper:hover), 
+.main-content :deep(.el-textarea__inner:hover) {
+  box-shadow: 0 0 0 1px var(--c400) inset;
+}
+
+.main-content :deep(.el-input__wrapper.is-focus),
+.main-content :deep(.el-textarea__inner:focus) {
+  box-shadow: 0 0 0 1px var(--c600) inset !important;
+}
+
+/* 分页器 */
+.main-content :deep(.el-pagination) {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-text-color: var(--c950);
+  --el-pagination-button-bg-color: #fff;
 }
 
 .new-tag {
   margin-left: 8px;
-  background-color: var(--primary-color);
+  background-color: var(--c600);
   border: none;
 }
 
@@ -221,10 +284,10 @@ const handleSystemRestore = async () => {
 
 /* 子菜单样式 */
 .sidebar-menu :deep(.el-menu--inline) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: rgba(0, 0, 0, 0.2) !important;
 }
 
 .sidebar-menu :deep(.el-sub-menu.is-active .el-sub-menu__title) {
-  color: var(--primary-color);
+  color: #fff;
 }
 </style>

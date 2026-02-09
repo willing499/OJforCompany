@@ -326,11 +326,11 @@ onMounted(() => {
 .edit-container {
   max-width: 1000px;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 12px;
   padding: 2rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .edit-header {
@@ -363,7 +363,7 @@ onMounted(() => {
 }
 
 .editor-container {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.2);

@@ -287,16 +287,16 @@ onMounted(() => {
 .search-box input {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--c950);
 }
 
 .contests-list {
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   padding: 16px;
   margin-bottom: 20px;
   overflow-x: auto;
@@ -325,7 +325,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .page-size-select {
@@ -333,7 +333,7 @@ onMounted(() => {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  color: var(--c950);
   cursor: pointer;
 }
 
@@ -352,7 +352,7 @@ onMounted(() => {
   padding: 0.5rem 1rem;
   border: none;
   background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  color: var(--c950);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
@@ -383,7 +383,7 @@ onMounted(() => {
 }
 
 :deep(.el-table th) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table td) {
@@ -456,7 +456,7 @@ onMounted(() => {
 }
 
 :deep(.el-table__fixed-right .el-table__fixed-header-wrapper) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table__fixed-right .el-table__fixed-body-wrapper) {
@@ -466,6 +466,6 @@ onMounted(() => {
 /* 添加时间和人数文本样式 */
 .time-text,
 .count-text {
-  color: var(--text-light);
+  color: var(--c950);
 }
 </style>

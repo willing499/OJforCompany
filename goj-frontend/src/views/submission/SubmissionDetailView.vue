@@ -141,31 +141,30 @@
   display: flex;
   gap: 2rem;
   padding: 0 2rem;
-  color: var(--text-primary);
+  color: var(--text-dark);
   height: calc(100vh - 80px);
   margin-top: 80px;
+  background: var(--slate-50);
 }
 
 .glass-effect {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   border-radius: 12px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .glass-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-  border-color: var(--primary-color);
+  box-shadow: 0 10px 18px rgba(15, 23, 42, 0.12);
+  border-color: var(--c600);
 }
 
 .left-panel {
@@ -196,11 +195,11 @@
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  color: var(--text-primary);
+  color: var(--text-dark);
 }
 
 .dot-separator {
-  color: var(--text-secondary);
+  color: var(--text-gray);
   opacity: 0.5;
   font-weight: 300;
   margin: 0 0.2rem;
@@ -210,19 +209,18 @@
   font-size: 1.2rem;
   padding: 0.3rem 0.8rem;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: linear-gradient(135deg, var(--c600), var(--c700));
+  border: 1px solid rgba(2, 132, 199, 0.35);
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.25);
   transition: all 0.3s ease;
   font-weight: 500;
+  color: #ffffff;
 }
 
 .submission-id:hover {
   transform: translateY(-2px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.08));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(135deg, var(--c500), var(--c700));
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.3);
 }
 
 .meta-info {
@@ -271,14 +269,14 @@
 
 .stat-item .label {
   font-size: 0.875rem;
-  color: var(--text-secondary);
+  color: var(--text-gray);
   opacity: 0.8;
 }
 
 .stat-item .value {
   font-size: 1rem;
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--text-dark);
 }
 
 .info-grid {
@@ -292,7 +290,7 @@
 }
 
 .hover-effect {
-  color: var(--primary-color);
+  color: var(--c600);
   text-decoration: none;
   font-weight: 500;
   position: relative;
@@ -306,7 +304,7 @@
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--primary-color);
+  background: var(--c600);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.3s ease;
@@ -318,19 +316,17 @@
 }
 
 .testcase-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
   padding: 0.5rem;
   margin-top: 2rem;
-  display: flex;
-  flex-direction: column;
 }
 
 .testcase-item {
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -345,7 +341,7 @@
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--primary-color), var(--success-color));
+  background: linear-gradient(90deg, var(--c600), #10b981);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -364,7 +360,7 @@
 }
 
 .testcase-header:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--slate-100);
 }
 
 .testcase-info {
@@ -375,7 +371,7 @@
 
 .testcase-number {
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-gray);
 }
 
 .testcase-status {
@@ -393,21 +389,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
   border-radius: 50%;
   transition: all 0.3s ease;
+  color: var(--text-dark);
 }
 
 .fa-chevron-down.rotate {
   transform: rotate(180deg);
-  background: var(--primary-color);
-  color: white;
+  background: var(--c600);
+  color: #ffffff;
 }
 
 .testcase-detail {
   margin-top: 1rem;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
   transform-origin: top;
   animation: slideDown 0.3s ease;
@@ -434,42 +432,45 @@
 }
 
 .testcase-item.expanded {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  border-color: var(--primary-color);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.16);
+  border-color: var(--c600);
 }
 
 .detail-grid {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--slate-50);
   padding: 0.8rem;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--slate-200);
 }
 
 .detail-item {
   padding: 0.5rem;
-  background: rgba(255, 255, 255, 0.02);
+  background: #ffffff;
   border-radius: 6px;
+  color: var(--text-dark);
 }
 
 .code-container {
   flex: 1;
   padding: 1rem;
-  background: var(--bg-secondary);
+  background: #0b1220;
   border-radius: 8px;
   overflow: auto;
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
 .code-block {
   margin: 0;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 8px;
   font-family: 'Fira Code', monospace;
   font-size: 14px;
   line-height: 1.6;
   overflow-x: auto;
   white-space: pre;
+  color: #e5e7eb;
 }
 
 .code-container::-webkit-scrollbar {
@@ -478,22 +479,22 @@
 }
 
 .code-container::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(148, 163, 184, 0.2);
   border-radius: 4px;
 }
 
 .code-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 4px;
 }
 
 .code-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(148, 163, 184, 0.5);
 }
 
 :deep(.hljs) {
   background: transparent;
-  color: var(--text-primary);
+  color: #e5e7eb;
 }
 
 .code-header {
@@ -501,17 +502,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  background: #ffffff;
+  border-bottom: 1px solid var(--slate-200);
   height: 60px;
+  border-radius: 8px 8px 0 0;
 }
 
 .copy-btn {
   padding: 0.5rem 1rem;
   border: none;
   border-radius: 4px;
-  background: var(--primary-color);
-  color: white;
+  background: var(--c600);
+  color: #ffffff;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -522,7 +524,7 @@
 }
 
 .copy-btn.copied {
-  background: var(--success-color);
+  background: #10b981;
 }
 
 .status-badge {
@@ -611,19 +613,19 @@
   margin-top: 1rem;
   padding: 1rem;
   border-radius: 8px;
-  background: rgba(255, 65, 108, 0.1);
-  border: 1px solid rgba(255, 65, 108, 0.2);
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
 }
 
 .error-info h3 {
-  color: #ff416c;
+  color: #ef4444;
   margin-bottom: 0.5rem;
 }
 
 .error-info pre {
   margin: 0;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: #0f172a;
   border-radius: 4px;
   overflow-x: auto;
   white-space: pre-wrap;
@@ -705,16 +707,16 @@
 .value.submit-time-value /* 新增 */ {
   padding: 0.3rem 0.8rem;
   border-radius: 12px;
-  color: white;
+  color: #ffffff;
   font-weight: 500;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 /* 提交时间徽章样式 (新增) */
 .value.submit-time-value {
-  background: linear-gradient(135deg, #74ebd5, #9face6); /* 浅蓝色调渐变 */
-  color: #333; /* 浅色背景配深色文字 */
-  box-shadow: 0 2px 8px rgba(116, 235, 213, 0.3);
+  background: linear-gradient(135deg, var(--c200), var(--c400));
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.2);
 }
 
 /* 语言徽章样式 */
@@ -801,18 +803,16 @@
   font-weight: 500;
   display: inline-block;
   text-align: center;
-  color: var(--text-primary);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--c600), var(--c700));
+  border: 1px solid rgba(2, 132, 199, 0.35);
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.25);
   transition: all 0.3s ease;
 }
 
 .problem-title {
   font-size: 1rem;
-  color: var(--text-primary);
+  color: var(--text-dark);
   opacity: 0.9;
   transition: all 0.3s ease;
   position: relative;
@@ -825,7 +825,7 @@
   left: 0;
   width: 100%;
   height: 1px;
-  background: var(--primary-color);
+  background: var(--c600);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.3s ease;
@@ -834,12 +834,12 @@
 /* 悬停效果 */
 .problem-link:hover .problem-id-badge {
   transform: translateY(-2px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.08));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(135deg, var(--c500), var(--c700));
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.3);
 }
 
 .problem-link:hover .problem-title {
-  color: var(--primary-color);
+  color: var(--c600);
 }
 
 .problem-link:hover .problem-title::after {
@@ -854,7 +854,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--bg-color);
+  background: var(--slate-50);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -865,15 +865,15 @@
 .loading-spinner {
   width: 50px;
   height: 50px;
-  border: 3px solid rgba(255, 255, 255, 0.1);
+  border: 3px solid var(--slate-200);
   border-radius: 50%;
-  border-top-color: var(--primary-color);
+  border-top-color: var(--c600);
   animation: spin 1s linear infinite;
 }
 
 .loading-text {
   margin-top: 1rem;
-  color: var(--text-light);
+  color: var(--text-gray);
   font-size: 1rem;
 }
 
@@ -891,13 +891,13 @@
   justify-content: center;
   height: calc(100vh - 80px);
   margin-top: 80px;
-  color: var(--text-secondary);
+  color: var(--text-gray);
 }
 
 .error-state i {
   font-size: 3rem;
   margin-bottom: 1rem;
-  color: var(--error-color);
+  color: #ef4444;
 }
 
 .error-state p {
@@ -912,7 +912,7 @@
   font-weight: 500;
   display: inline-block;
   text-align: center;
-  color: white;
+  color: #ffffff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   transition: all 0.3s ease;
 }
@@ -1034,7 +1034,7 @@
 }
 
 .testcase-header:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--slate-100);
 }
 
 /* 确保徽章在一行显示 */

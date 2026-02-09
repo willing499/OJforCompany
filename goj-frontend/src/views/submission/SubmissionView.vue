@@ -511,13 +511,18 @@ watch(
   padding: 80px 2rem 2rem;
   max-width: 1200px;
   margin: 0 auto;
+  color: var(--text-dark);
 }
 
 .filters {
   margin: 2rem 0;
   display: flex;
   gap: 1rem;
-  border-radius: 4px;
+  padding: 1rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .search-container {
@@ -525,8 +530,8 @@ watch(
   gap: 0.5rem;
   flex: 2;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
 }
 
 .search-container input {
@@ -534,39 +539,38 @@ watch(
   padding: 0.5rem 1rem;
   border: none;
   background: transparent;
-  color: var(--text-primary);
+  color: var(--text-dark);
   font-size: 0.95rem;
   width: 100%;
 }
 
 .search-container input::placeholder {
-  color: var(--text-secondary);
+  color: var(--text-gray);
   opacity: 0.7;
 }
 
 .filters select,
 .filters input {
   padding: 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text-primary);
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--text-dark);
 }
 
 .filters input {
   flex: 1;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
 }
 
 .search-btn {
   padding: 0.5rem 1rem;
-  background: var(--primary-color);
-  color: white;
+  background: var(--c600);
+  color: #ffffff;
   border: none;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -574,7 +578,7 @@ watch(
 }
 
 .search-btn:hover {
-  background: var(--primary-color-dark);
+  background: var(--c700);
 }
 
 .submission-table {
@@ -586,13 +590,11 @@ watch(
 }
 
 .submission-table th {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--slate-100);
   padding: 1rem 1.2rem;
   font-weight: 600;
   text-align: left;
-  color: var(--text-primary);
+  color: var(--text-dark);
   border: none;
   white-space: nowrap;
 }
@@ -608,9 +610,8 @@ watch(
 }
 
 .submission-table tbody tr {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   transition: all 0.3s ease;
 }
 
@@ -631,9 +632,9 @@ watch(
 }
 
 .submission-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
   transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
 }
 
 /* 通用徽章样式 */
@@ -647,8 +648,8 @@ watch(
   font-weight: 500;
   display: inline-block;
   text-align: center;
-  color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16);
   transition: all 0.3s ease;
 }
 
@@ -763,7 +764,7 @@ watch(
 }
 
 .user-info:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
 }
 
 .user-info img {
@@ -771,7 +772,7 @@ watch(
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--slate-200);
   transition: transform 0.3s ease;
 }
 
@@ -786,7 +787,7 @@ watch(
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--border-color);
+  border: 2px solid var(--slate-200);
   transition: transform 0.3s ease;
 }
 
@@ -795,23 +796,23 @@ watch(
 }
 
 .submission-table a {
-  color: var(--primary-color);
+  color: var(--c600);
   text-decoration: none;
   font-weight: 500;
   transition: all 0.3s ease;
 }
 
 .submission-table a:hover {
-  color: var(--primary-color-dark);
+  color: var(--c700);
   text-decoration: none;
 }
 
 tr:hover {
-  background: var(--bg-hover);
+  background: var(--slate-100);
 }
 
 a {
-  color: var(--primary-color);
+  color: var(--c600);
   text-decoration: none;
 }
 
@@ -826,21 +827,25 @@ a:hover {
   flex-direction: column;
   align-items: center;
   gap: 1rem;
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .pagination-info {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--text-dark);
 }
 
 .page-size-select {
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  color: var(--text-dark);
   cursor: pointer;
 }
 
@@ -858,21 +863,21 @@ a:hover {
 .page-btn {
   padding: 0.5rem 1rem;
   border: none;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  background: var(--slate-100);
+  color: var(--text-dark);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .page-btn:hover:not(:disabled) {
-  background: var(--primary-color);
-  color: white;
+  background: var(--c600);
+  color: #ffffff;
 }
 
 .page-btn.active {
-  background: var(--primary-color);
-  color: white;
+  background: var(--c600);
+  color: #ffffff;
 }
 
 .page-btn:disabled {
@@ -887,19 +892,17 @@ a:hover {
 .search-id {
   min-width: 150px;
   padding: 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text-dark);
 }
 
 /* 加载动画样式 */
 .loading {
   padding: 2rem !important;
   text-align: center;
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--slate-100);
   border-radius: 8px;
 }
 
@@ -907,15 +910,15 @@ a:hover {
   margin: 0 auto;
   width: 30px;
   height: 30px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
+  border: 2px solid var(--slate-200);
   border-radius: 50%;
-  border-top-color: var(--primary-color);
+  border-top-color: var(--c600);
   animation: spin 1s linear infinite;
 }
 
 .loading-text {
   margin-top: 0.5rem;
-  color: var(--text-secondary);
+  color: var(--text-gray);
   font-size: 0.9rem;
 }
 
@@ -935,33 +938,29 @@ a:hover {
   display: inline-block;
   text-align: center;
   transition: all 0.3s ease;
-  color: var(--text-primary);
+  color: var(--text-dark);
 }
 
 /* 提交编号徽章样式 */
 .id-badge {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
 }
 
 /* 代码长度徽章样式 */
 .code-length-badge {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
 }
 
 /* 悬停效果 */
 .id-badge:hover,
 .code-length-badge:hover {
   transform: translateY(-2px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.08));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: var(--slate-200);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
 }
 
 /* 移除链接的默认样式 */
@@ -976,7 +975,7 @@ a:hover {
 
 /* 确保徽章在链接内部时保持样式 */
 .submission-table a .id-badge {
-  color: var(--text-primary);
+  color: var(--text-dark);
 }
 
 /* 题目链接容器 */
@@ -995,22 +994,16 @@ a:hover {
   font-weight: 500;
   display: inline-block;
   text-align: center;
-  color: white; /* 改为白色 */
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.2),
-    /* 稍微提高不透明度 */ rgba(255, 255, 255, 0.1)
-  );
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--c600), var(--c700));
+  border: 1px solid rgba(2, 132, 199, 0.4);
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.25);
   transition: all 0.3s ease;
 }
 
 /* 题目标题样式 */
 .problem-title {
-  color: var(--text-primary);
+  color: var(--text-dark);
   transition: all 0.3s ease;
   position: relative;
 }
@@ -1018,12 +1011,12 @@ a:hover {
 /* 悬停效果 */
 .submission-table a:hover .problem-id-badge {
   transform: translateY(-2px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.15));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(135deg, var(--c500), var(--c700));
+  box-shadow: 0 8px 18px rgba(2, 132, 199, 0.3);
 }
 
 .submission-table a:hover .problem-title {
-  color: var(--primary-color);
+  color: var(--c600);
 }
 
 /* 添加题目标题的下划线动画 */
@@ -1034,7 +1027,7 @@ a:hover {
   left: 0;
   width: 100%;
   height: 1px;
-  background: var(--primary-color);
+  background: var(--c600);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.3s ease;
@@ -1055,9 +1048,7 @@ a:hover {
 .no-data {
   padding: 3rem !important;
   text-align: center;
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--slate-100);
   border-radius: 8px;
 }
 
@@ -1066,7 +1057,7 @@ a:hover {
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  color: var(--text-secondary);
+  color: var(--text-gray);
 }
 
 .no-data-content i {
@@ -1082,15 +1073,15 @@ a:hover {
 /* 修改输入框样式 */
 .search-input {
   padding: 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text-dark);
   min-width: 120px;
 }
 
 .search-input::placeholder {
-  color: var(--text-secondary);
+  color: var(--text-gray);
   opacity: 0.7;
 }
 

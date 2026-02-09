@@ -27,7 +27,7 @@ export const renderMarkdown = async (content: string): Promise<string> => {
 // 添加全局样式
 export const markdownStyles = `
 .markdown-body {
-  color: var(--text-light);
+  color: var(--text-dark);
   line-height: 1.8;
   font-size: 1rem;
 }

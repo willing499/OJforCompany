@@ -320,10 +320,10 @@ fetchProblems()
   gap: 2rem;
   margin-bottom: 2rem;
   padding: 1.5rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
   backdrop-filter: blur(10px);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .import-section,
@@ -331,14 +331,14 @@ fetchProblems()
   padding: 1rem;
   background: rgba(0, 0, 0, 0.2);
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
 }
 
 .import-section h3,
 .export-section h3 {
   margin-top: 0;
   margin-bottom: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .upload-tip {
@@ -357,30 +357,42 @@ fetchProblems()
 }
 
 .problem-list-panel {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(10px);
+  background: #ffffff;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   padding: 1rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
 :deep(.el-table) {
-  background: transparent !important;
-  color: white !important;
+  background: #ffffff !important;
+  color: var(--c950) !important;
+  --el-table-header-text-color: var(--c900);
+  --el-table-text-color: var(--c950);
+  --el-table-row-hover-bg-color: var(--c50);
 }
 
 :deep(.el-table tr) {
-  background: transparent !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table th) {
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: white !important;
+  background: var(--slate-50) !important;
+  color: var(--c700) !important;
+  font-weight: 600;
 }
 
 :deep(.el-table td) {
-  background: transparent !important;
-  color: white !important;
+  background: #ffffff !important;
+  color: var(--c950) !important;
+}
+
+/* 分页器样式修正 */
+:deep(.el-pagination) {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-text-color: var(--c950);
+  --el-pagination-button-bg-color: #ffffff;
+  --el-disabled-bg-color: #f5f7fa;
 }
 
 .pagination {
@@ -390,7 +402,11 @@ fetchProblems()
 }
 
 :deep(.el-alert) {
-  background: transparent !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--c50) !important;
+  border: 1px solid var(--c200);
+}
+
+:deep(.el-alert__title), :deep(.el-alert__description) {
+  color: var(--c900);
 }
 </style>

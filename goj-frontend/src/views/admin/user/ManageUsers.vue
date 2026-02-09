@@ -432,9 +432,14 @@ onMounted(() => {
 .search-box input {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--c950);
+}
+
+.search-box input:focus {
+  border-color: var(--c600);
+  outline: none;
 }
 .manage-users {
   padding: 20px;
@@ -448,11 +453,11 @@ onMounted(() => {
 }
 
 .users-list {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(10px);
+  background: #ffffff;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   padding: 16px;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
   margin-bottom: 20px;
   overflow-x: auto;
 }
@@ -480,7 +485,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .page-size-select {
@@ -488,7 +493,7 @@ onMounted(() => {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  color: var(--c950);
   cursor: pointer;
 }
 
@@ -507,7 +512,7 @@ onMounted(() => {
   padding: 0.5rem 1rem;
   border: none;
   background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  color: var(--c950);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
@@ -538,7 +543,7 @@ onMounted(() => {
 }
 
 :deep(.el-table th) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table td) {
@@ -604,7 +609,7 @@ onMounted(() => {
 }
 
 :deep(.el-table__fixed-right .el-table__fixed-header-wrapper) {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: #ffffff !important;
 }
 
 :deep(.el-table__fixed-right .el-table__fixed-body-wrapper) {
@@ -614,123 +619,7 @@ onMounted(() => {
 /* 添加时间和人数文本样式 */
 .time-text,
 .count-text {
-  color: var(--text-light);
+  color: var(--c700);
 }
 
-/* 修改弹窗相关样式 */
-:deep(.el-dialog) {
-  background: #1e1e2d !important; /* 深色背景 */
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-}
-
-:deep(.el-dialog__header) {
-  padding: 20px 24px;
-  margin-right: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-:deep(.el-dialog__title) {
-  color: #e1e1e1 !important;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-}
-
-:deep(.el-dialog__body) {
-  padding: 24px;
-  color: #e1e1e1;
-}
-
-:deep(.el-dialog__footer) {
-  padding: 16px 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-:deep(.el-form-item__label) {
-  color: #e1e1e1 !important;
-  font-weight: 500;
-}
-
-/* 输入框样式 */
-:deep(.el-input__wrapper),
-:deep(.el-input-number__wrapper) {
-  background: rgba(255, 255, 255, 0.04) !important;
-  box-shadow: none !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-}
-
-:deep(.el-input__wrapper:hover),
-:deep(.el-input-number__wrapper:hover) {
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-:deep(.el-input__wrapper.is-focus),
-:deep(.el-input-number__wrapper.is-focus) {
-  border-color: var(--el-color-primary) !important;
-  box-shadow: 0 0 0 1px var(--el-color-primary) !important;
-}
-
-:deep(.el-input__inner) {
-  color: #e1e1e1 !important;
-  height: 36px;
-  line-height: 36px;
-}
-
-/* 数字输入框的控制按钮 */
-:deep(.el-input-number__decrease),
-:deep(.el-input-number__increase) {
-  background: transparent !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: #e1e1e1 !important;
-}
-
-:deep(.el-input-number__decrease:hover),
-:deep(.el-input-number__increase:hover) {
-  color: var(--el-color-primary) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-}
-
-/* 按钮样式 */
-:deep(.el-button) {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e1e1e1;
-  height: 36px;
-  padding: 0 16px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-:deep(.el-button:hover) {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-:deep(.el-button--primary) {
-  background: var(--el-color-primary);
-  border-color: var(--el-color-primary);
-  color: white;
-}
-
-:deep(.el-button--primary:hover) {
-  background: var(--el-color-primary-light-3);
-  border-color: var(--el-color-primary-light-3);
-}
-
-/* 表单项间距 */
-:deep(.el-form-item) {
-  margin-bottom: 24px;
-}
-
-/* 关闭按钮 */
-:deep(.el-dialog__headerbtn .el-dialog__close) {
-  color: #e1e1e1;
-}
-
-:deep(.el-dialog__headerbtn .el-dialog__close:hover) {
-  color: var(--el-color-primary);
-}
 </style>

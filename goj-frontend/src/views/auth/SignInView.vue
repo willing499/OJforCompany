@@ -160,18 +160,17 @@ const handleLogin = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, var(--bg-dark) 0%, var(--nav-bg-dark) 100%);
+  background: linear-gradient(135deg, var(--c50) 0%, var(--slate-50) 100%);
 }
 
 .sign-in-card {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(20px);
+  background: #ffffff;
   padding: 3rem;
   border-radius: 20px;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12);
+  border: 1px solid var(--slate-200);
   transition: transform 0.3s ease;
 }
 
@@ -186,7 +185,7 @@ const handleLogin = async () => {
 
 .card-header h2 {
   font-size: 2rem;
-  color: var(--text-light);
+  color: var(--text-dark);
   margin-bottom: 0.5rem;
 }
 
@@ -204,23 +203,23 @@ const handleLogin = async () => {
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
-  color: var(--text-light);
+  color: var(--text-dark);
   font-size: 0.9rem;
 }
 
 .form-group input {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-light);
+  background: #ffffff;
+  color: var(--text-dark);
   transition: all 0.3s ease;
 }
 
 .input-focus {
-  border-color: var(--primary-color) !important;
-  box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.2);
+  border-color: var(--c600) !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
 }
 
 .password-input {
@@ -238,7 +237,7 @@ const handleLogin = async () => {
 }
 
 .password-input i:hover {
-  color: var(--primary-color);
+  color: var(--c600);
 }
 
 .form-options {
@@ -260,8 +259,8 @@ const handleLogin = async () => {
   padding: 0.75rem;
   border: none;
   border-radius: 8px;
-  background: var(--primary-color);
-  color: var(--bg-dark);
+  background: var(--c600);
+  color: #ffffff;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -270,7 +269,7 @@ const handleLogin = async () => {
 }
 
 .submit-btn:hover {
-  background: var(--primary-hover);
+  background: var(--c700);
   transform: translateY(-2px);
 }
 
@@ -286,21 +285,21 @@ const handleLogin = async () => {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem;
-  background: rgba(255, 77, 79, 0.1);
+  background: rgba(239, 68, 68, 0.08);
   border-radius: 8px;
-  color: #ff4d4f;
+  color: #ef4444;
   margin-bottom: 1.5rem;
 }
 
 .highlight-link {
-  color: var(--primary-color);
+  color: var(--c600);
   text-decoration: none;
   font-weight: 500;
   transition: color 0.3s ease;
 }
 
 .highlight-link:hover {
-  color: var(--primary-hover);
+  color: var(--c700);
   text-decoration: underline;
 }
 </style>

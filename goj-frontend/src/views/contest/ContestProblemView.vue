@@ -1,43 +1,173 @@
 <template>
   <!-- 添加 loading 遮罩 -->
-  <div v-if="!problem.id" class="loading-overlay">
+  <div v-if="loading" class="loading-overlay">
     <div class="loading-spinner"></div>
     <div class="loading-text">加载中...</div>
   </div>
 
-  <div class="problem-detail-container" v-show="problem.id" :class="{ 'fade-in': problem.id }">
-    <!-- 左侧题目描述区域 -->
-    <div class="problem-description" :style="{ width: leftWidth + 'px' }">
-      <div class="problem-header">
+  <div class="problem-detail-container" v-show="!loading" :class="{ 'fade-in': !loading }">
+    <!-- 左侧题目导航侧边栏 -->
+    <div class="sidebar" :class="{ 'collapsed': sidebarCollapsed }">
+      <div class="sidebar-header">
+        <h3 v-if="!sidebarCollapsed">题目列表</h3>
+        <button class="toggle-btn" @click="toggleSidebar">
+          <i :class="sidebarCollapsed ? 'fas fa-chevron-right' : 'fas fa-chevron-left'"></i>
+        </button>
+      </div>
+      
+      <div v-if="!sidebarCollapsed" class="sidebar-content">
+        <!-- 倒计时显示 -->
+        <div v-if="remainingTime > 0" class="timer-box">
+          <i class="fas fa-clock"></i>
+          <span>{{ formatTime(remainingTime) }}</span>
+        </div>
+        
+        <!-- 题目分类列表 -->
+        <div v-if="problemsByType.choice.length > 0" class="problem-group">
+          <div class="group-title">选择题</div>
+          <div class="problem-items">
+            <div
+              v-for="(p, idx) in problemsByType.choice"
+              :key="p.id"
+              class="problem-item"
+              :class="{
+                'active': currentProblemIndex === p.index,
+                'answered': examAnswers[p.id]
+              }"
+              @click="navigateToProblem(p.index)"
+            >
+              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
+              <span class="problem-title-short">{{ p.title }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="problemsByType.blank.length > 0" class="problem-group">
+          <div class="group-title">填空题</div>
+          <div class="problem-items">
+            <div
+              v-for="(p, idx) in problemsByType.blank"
+              :key="p.id"
+              class="problem-item"
+              :class="{
+                'active': currentProblemIndex === p.index,
+                'answered': examAnswers[p.id]
+              }"
+              @click="navigateToProblem(p.index)"
+            >
+              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
+              <span class="problem-title-short">{{ p.title }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="problemsByType.program.length > 0" class="problem-group">
+          <div class="group-title">编程题</div>
+          <div class="problem-items">
+            <div
+              v-for="(p, idx) in problemsByType.program"
+              :key="p.id"
+              class="problem-item"
+              :class="{
+                'active': currentProblemIndex === p.index,
+                'accepted': p.status === 'accepted',
+                'attempted': p.status === 'attempted'
+              }"
+              @click="navigateToProblem(p.index)"
+            >
+              <span class="problem-number">{{ String.fromCharCode(65 + p.index) }}</span>
+              <span class="problem-title-short">{{ p.title }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧答题区域 -->
+    <div class="answer-area" :style="{ marginLeft: sidebarCollapsed ? '60px' : '280px' }">
+      <div class="answer-header">
         <div class="title-row">
           <div class="title-left">
-            <span class="problem-status">{{ getProblemStatus(problem.status) }}</span>
             <div class="problem-title">
               <span class="problem-id">{{ problemIndex }}.</span>
               <h1>{{ problem.title }}</h1>
             </div>
           </div>
-          <div class="header-timer" v-if="remainingTime > 0" style="display: flex; align-items: center; gap: 8px; font-weight: bold; color: #e6a23c; background: rgba(230, 162, 60, 0.1); padding: 5px 12px; border-radius: 4px; border: 1px solid rgba(230, 162, 60, 0.3);">
-            <i class="fas fa-clock"></i>
-            <span>{{ formatTime(remainingTime) }}</span>
-          </div>
           <div class="title-actions">
-            <router-link :to="`/submissions?problemId=${problem.id}`" class="action-btn">
-              提交记录
-            </router-link>
-            <router-link :to="`/contest/${contestId}`" class="action-btn"> 返回比赛 </router-link>
+            <el-button type="danger" @click="handleFinishContest" v-if="contestInfo && contestInfo.userStatus !== 'submitted'">
+              <i class="fas fa-flag-checkered"></i>
+              交卷
+            </el-button>
+            <router-link :to="`/contest/${contestId}`" class="action-btn">返回比赛</router-link>
+          </div>
+        </div>
+      </div>
+
+      <!-- 题目内容区域 -->
+      <div class="answer-content">
+        <!-- 选择题界面 -->
+        <div v-if="problem.questionType === 'CHOICE'" class="exam-question-area">
+          <div class="problem-description-box">
+            <div class="problem-meta">
+              <span class="meta-tag">{{ problem.choiceType === 'SINGLE' ? '单选题' : '多选题' }}</span>
+              <span class="meta-tag">{{ problem.score }}分</span>
+            </div>
+            <div class="markdown-body" v-html="renderedContent"></div>
+          </div>
+          
+          <div class="choice-options">
+            <div
+              v-for="(text, key) in problem.options"
+              :key="key"
+              class="option-item"
+              :class="{ 'selected': isOptionSelected(key) }"
+              @click="toggleOption(key)"
+            >
+              <div class="option-checkbox">
+                <i v-if="isOptionSelected(key)" class="fas fa-check"></i>
+              </div>
+              <div class="option-label">{{ key }}</div>
+              <div class="option-text">{{ text }}</div>
+            </div>
+          </div>
+
+          <div class="answer-actions">
+            <el-button @click="submitExamAnswer" type="primary">保存答案</el-button>
           </div>
         </div>
 
-        <div class="problem-tags" v-if="problem.tags?.length">
-          <span v-for="tag in problem.tags" :key="tag" class="tag">
-            {{ tag }}
-          </span>
+        <!-- 填空题界面 -->
+        <div v-else-if="problem.questionType === 'BLANK'" class="exam-question-area">
+          <div class="problem-description-box">
+            <div class="problem-meta">
+              <span class="meta-tag">填空题</span>
+              <span class="meta-tag">{{ problem.score }}分</span>
+            </div>
+            <div class="markdown-body" v-html="renderedContent"></div>
+          </div>
+          
+          <div class="blank-answer-input">
+            <label>答案：</label>
+            <el-input
+              v-model="blankAnswer"
+              placeholder="请输入答案..."
+              clearable
+              size="large"
+            />
+          </div>
+
+          <div class="answer-actions">
+            <el-button @click="submitExamAnswer" type="primary">保存答案</el-button>
+          </div>
         </div>
 
-        <div class="problem-meta">
-          <div class="meta-left">
-            <div class="difficulty-display">
+        <!-- 编程题界面 -->
+        <div v-else class="programming-area">
+          <div class="problem-description" :style="{ width: leftWidth + 'px' }">
+            <div class="problem-header">
+              <div class="problem-meta">
+                <div class="meta-left">
+                  <div class="difficulty-display">
                     <div class="difficulty-progress">
                       <div
                         class="difficulty-bar"
@@ -49,50 +179,175 @@
                     </div>
                     <span class="difficulty-text">{{ getDifficultyLabel(problem.difficulty) }}</span>
                   </div>
+                </div>
+                <div class="meta-right">
+                  <span class="stats"> 提交：{{ problem.submissionCount }} </span>
+                  <span class="stats"> 通过：{{ problem.acceptedCount }} </span>
+                  <span class="stats">
+                    通过率：{{
+                      ((problem.acceptedCount / problem.submissionCount) * 100 || 0).toFixed(1)
+                    }}%
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="problem-info">
+              <div class="info-item">
+                <span class="label">时间限制:</span>
+                <span class="value">{{ problem.timeLimit }}ms</span>
+              </div>
+              <div class="info-item">
+                <span class="label">内存限制:</span>
+                <span class="value">{{ problem.memoryLimit }}MB</span>
+              </div>
+            </div>
+            <div class="problem-content markdown-body" v-html="renderedContent"></div>
           </div>
-          <div class="meta-right">
-            <span class="stats"> 提交：{{ problem.submissionCount }} </span>
-            <span class="stats"> 通过：{{ problem.acceptedCount }} </span>
-            <span class="stats">
-              通过率：{{
-                ((problem.acceptedCount / problem.submissionCount) * 100 || 0).toFixed(1)
-              }}%
-            </span>
+
+          <!-- 可拖动分隔条 -->
+          <div class="resizer" @mousedown="startResize"></div>
+
+          <!-- 右侧代码编辑区域 -->
+          <div class="code-editor" :style="{ width: `calc(100% - ${leftWidth}px)` }">
+            <div class="editor-header">
+              <select v-model="selectedLanguage" class="language-select">
+                <option v-for="lang in availableLanguages" :key="lang.value" :value="lang.value">
+                  {{ lang.label }}
+                </option>
+              </select>
+            </div>
+
+            <div class="editor-body" :style="{ height: resultPanelExpanded ? 'calc(60% - 40px)' : 'calc(100% - 40px)' }">
+              <div ref="editorContainer" class="monaco-editor"></div>
+            </div>
+
+            <!-- 折叠栏：提交和测试 -->
+            <div class="result-panel" :class="{ 'expanded': resultPanelExpanded }">
+              <div class="panel-header" @click="toggleResultPanel">
+                <div class="panel-tabs">
+                  <button 
+                    :class="['tab-btn', { 'active': activeTab === 'submit' }]"
+                    @click.stop="activeTab = 'submit'"
+                  >
+                    <i class="fas fa-paper-plane"></i> 提交
+                  </button>
+                  <button 
+                    :class="['tab-btn', { 'active': activeTab === 'test' }]"
+                    @click.stop="activeTab = 'test'"
+                  >
+                    <i class="fas fa-flask"></i> 测试样例
+                  </button>
+                </div>
+                <button class="toggle-panel-btn">
+                  <i :class="resultPanelExpanded ? 'fas fa-chevron-down' : 'fas fa-chevron-up'"></i>
+                </button>
+              </div>
+
+              <div class="panel-content" v-show="resultPanelExpanded">
+                <!-- 提交标签页 -->
+                <div v-if="activeTab === 'submit'" class="submit-tab">
+                  <div class="submit-actions">
+                    <el-button type="primary" @click="handleSubmit" :loading="isSubmitting">
+                      <i class="fas fa-paper-plane"></i>
+                      {{ isSubmitting ? '提交中...' : '提交代码' }}
+                    </el-button>
+                  </div>
+
+                  <!-- 提交结果显示 -->
+                  <div v-if="submissionResult" class="submission-result">
+                    <div class="result-header">
+                      <span class="result-status" :class="getStatusClass(submissionResult.status)">
+                        {{ getStatusText(submissionResult.status) }}
+                      </span>
+                      <span v-if="submissionResult.score !== undefined" class="result-score">
+                        得分: {{ submissionResult.score }}
+                      </span>
+                    </div>
+
+                    <div v-if="submissionResult.testcases && submissionResult.testcases.length > 0" class="testcases">
+                      <div class="testcase-header">测试点详情</div>
+                      <div class="testcase-list">
+                        <div 
+                          v-for="(tc, idx) in submissionResult.testcases" 
+                          :key="idx"
+                          class="testcase-item"
+                          :class="getStatusClass(tc.status)"
+                        >
+                          <div class="testcase-info">
+                            <span class="testcase-id">测试点 {{ Number(idx) + 1 }}</span>
+                            <span class="testcase-status">{{ getStatusText(tc.status) }}</span>
+                          </div>
+                          <div class="testcase-details">
+                            <span v-if="tc.time !== undefined">时间: {{ tc.time }}ms</span>
+                            <span v-if="tc.memory !== undefined">内存: {{ tc.memory }}KB</span>
+                          </div>
+                          <div v-if="tc.error" class="testcase-error">{{ tc.error }}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-if="submissionResult.compileError" class="compile-error">
+                      <div class="error-title"><i class="fas fa-exclamation-circle"></i> 编译错误</div>
+                      <pre>{{ submissionResult.compileError }}</pre>
+                    </div>
+
+                    <div v-if="submissionResult.error" class="runtime-error">
+                      <div class="error-title"><i class="fas fa-exclamation-triangle"></i> 运行错误</div>
+                      <pre>{{ submissionResult.error }}</pre>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 测试样例标签页 -->
+                <div v-if="activeTab === 'test'" class="test-tab">
+                  <div class="test-input-section">
+                    <label>输入</label>
+                    <el-input
+                      v-model="testInput"
+                      type="textarea"
+                      :rows="4"
+                      placeholder="在此输入测试数据..."
+                    />
+                  </div>
+
+                  <div class="test-actions">
+                    <el-button type="success" @click="handleRunTest" :loading="isRunningTest">
+                      <i class="fas fa-play"></i>
+                      {{ isRunningTest ? '运行中...' : '运行' }}
+                    </el-button>
+                  </div>
+
+                  <!-- 测试结果 -->
+                  <div v-if="testResult" class="test-result">
+                    <div class="test-output-section">
+                      <label>输出</label>
+                      <div class="output-box" :class="{ 'has-error': testResult.error }">
+                        <pre v-if="!testResult.error">{{ testResult.output || '(无输出)' }}</pre>
+                        <pre v-else class="error-text">{{ testResult.error }}</pre>
+                      </div>
+                    </div>
+                    <div class="test-stats" v-if="!testResult.error">
+                      <span v-if="testResult.time !== undefined">运行时间: {{ testResult.time }}ms</span>
+                      <span v-if="testResult.memory !== undefined">内存: {{ testResult.memory }}KB</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="problem-info">
-        <div class="info-item">
-          <span class="label">时间限制:</span>
-          <span class="value">{{ problem.timeLimit }}ms</span>
-        </div>
-        <div class="info-item">
-          <span class="label">内存限制:</span>
-          <span class="value">{{ problem.memoryLimit }}MB</span>
-        </div>
-      </div>
-      <div class="problem-content markdown-body" v-html="renderedContent"></div>
-    </div>
-
-    <!-- 可拖动分隔条 -->
-    <div class="resizer" @mousedown="startResize"></div>
-
-    <!-- 右侧代码编辑区域 -->
-    <div class="code-editor" :style="{ width: `calc(100% - ${leftWidth}px)` }">
-      <div class="editor-header">
-        <select v-model="selectedLanguage" class="language-select">
-          <option v-for="lang in availableLanguages" :key="lang.value" :value="lang.value">
-            {{ lang.label }}
-          </option>
-        </select>
-        <button @click="handleSubmit" class="submit-btn" :disabled="isSubmitting">
-          {{ isSubmitting ? '提交中...' : '提交' }}
-        </button>
-      </div>
-
-      <div class="editor-body">
-        <div ref="editorContainer" class="monaco-editor"></div>
+      <!-- 题目导航 -->
+      <div class="navigation-bar">
+        <el-button @click="previousProblem" :disabled="currentProblemIndex === 0">
+          <i class="fas fa-chevron-left"></i> 上一题
+        </el-button>
+        <span class="nav-info">{{ currentProblemIndex + 1 }} / {{ allProblems.length }}</span>
+        <el-button @click="nextProblem" :disabled="currentProblemIndex === allProblems.length - 1">
+          下一题 <i class="fas fa-chevron-right"></i>
+        </el-button>
       </div>
     </div>
   </div>
@@ -139,11 +394,174 @@ const userStore = useUserStore()
 const contestId = route.params.contestId as string
 const problemIndex = route.params.problemIndex as string
 
+// 侧边栏状态
+const sidebarCollapsed = ref(false)
+const toggleSidebar = () => {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+}
+
+// 全局状态
+const loading = ref(true)
+const allProblems = ref<any[]>([])
+const currentProblemIndex = ref(0)
+
+// 考试答案存储（选择题和填空题）
+const examAnswers = ref<Record<string, string>>({})
+
+// 当前题目
+const problem = ref({
+  id: '',
+  title: '',
+  content: '',
+  difficulty: 1,
+  timeLimit: 1000,
+  memoryLimit: 128,
+  acceptedCount: 0,
+  submissionCount: 0,
+  languages: [] as string[],
+  tags: [] as string[],
+  Role: 'user',
+  status: 'unattempted',
+  questionType: '',
+  choiceType: '',
+  options: {} as Record<string, string>,
+  score: 0,
+})
+
+// 选择题答案
+const selectedChoices = ref<string[]>([])
+// 填空题答案
+const blankAnswer = ref('')
+
+// 编程题相关
+const code = ref('')
+const selectedLanguage = ref('cpp')
+const isSubmitting = ref(false)
+const leftWidth = ref(window.innerWidth * 0.4)
+const minWidth = 400
+const maxWidth = window.innerWidth * 0.7
+
+// 结果面板相关
+const resultPanelExpanded = ref(false)
+const activeTab = ref<'submit' | 'test'>('submit')
+const submissionResult = ref<any>(null)
+const testInput = ref('')
+const testResult = ref<any>(null)
+const isRunningTest = ref(false)
+
 // 倒计时相关
 const remainingTime = ref(0)
 const timer = ref<any>(null)
 const contestInfo = ref<any>(null)
 
+// 计算属性：按题型分类的题目
+const problemsByType = computed(() => {
+  const choice: any[] = []
+  const blank: any[] = []
+  const program: any[] = []
+  
+  allProblems.value.forEach((p: any, index: number) => {
+    const pWithIndex = { ...p, index }
+    if (p.questionType === 'CHOICE') {
+      choice.push(pWithIndex)
+    } else if (p.questionType === 'BLANK') {
+      blank.push(pWithIndex)
+    } else {
+      program.push(pWithIndex)
+    }
+  })
+  
+  return { choice, blank, program }
+})
+
+// 可用语言列表
+const availableLanguages = computed(() => {
+  const languageMap: Record<string, { value: string; label: string }> = {
+    cpp: { value: 'cpp', label: 'C++' },
+    c: { value: 'c', label: 'C' },
+    java: { value: 'java', label: 'Java' },
+    python: { value: 'python', label: 'Python' },
+    go: { value: 'go', label: 'Go' },
+  }
+
+  return problem.value.languages
+    .map((lang: string) => languageMap[lang as keyof typeof languageMap])
+    .filter(Boolean)
+})
+
+// Markdown 渲染
+const renderedContent = computed(() => {
+  try {
+    return marked(problem.value.content || '')
+  } catch (error) {
+    console.error('Markdown渲染错误:', error)
+    return '渲染错误'
+  }
+})
+
+// 选择题相关方法
+const isOptionSelected = (key: string) => {
+  return selectedChoices.value.includes(key)
+}
+
+const toggleOption = (key: string) => {
+  if (problem.value.choiceType === 'SINGLE') {
+    // 单选题
+    selectedChoices.value = [key]
+  } else {
+    // 多选题
+    const index = selectedChoices.value.indexOf(key)
+    if (index > -1) {
+      selectedChoices.value.splice(index, 1)
+    } else {
+      selectedChoices.value.push(key)
+    }
+  }
+}
+
+// 提交选择题/填空题答案
+const submitExamAnswer = () => {
+  let answer = ''
+  if (problem.value.questionType === 'CHOICE') {
+    if (selectedChoices.value.length === 0) {
+      ElMessage.warning('请选择答案')
+      return
+    }
+    answer = selectedChoices.value.sort().join(',')
+  } else if (problem.value.questionType === 'BLANK') {
+    if (!blankAnswer.value.trim()) {
+      ElMessage.warning('请输入答案')
+      return
+    }
+    answer = blankAnswer.value.trim()
+  }
+  
+  // 保存答案到本地
+  examAnswers.value[problem.value.id] = answer
+  ElMessage.success('答案已保存')
+  
+  // TODO: 后续可以调用API保存到后端
+}
+
+// 题目导航
+const navigateToProblem = (index: number) => {
+  const problemIdx = String.fromCharCode(65 + index)
+  router.push(`/contest/${contestId}/problem/${problemIdx}`)
+}
+
+const previousProblem = () => {
+  if (currentProblemIndex.value > 0) {
+    navigateToProblem(currentProblemIndex.value - 1)
+  }
+}
+
+const nextProblem = () => {
+  if (currentProblemIndex.value < allProblems.value.length - 1) {
+    navigateToProblem(currentProblemIndex.value + 1)
+  }
+}
+
+// 倒计时
 const formatTime = (seconds: number) => {
   if (seconds <= 0) return '00:00:00'
   const h = Math.floor(seconds / 3600)
@@ -182,6 +600,7 @@ const startCountdown = () => {
   timer.value = setInterval(update, 1000)
 }
 
+// 获取比赛信息
 const fetchContestInfo = async () => {
   try {
     const response = await fetch(`/api/contests/${contestId}`, {
@@ -190,11 +609,8 @@ const fetchContestInfo = async () => {
     const data = await response.json()
     if (data.code === 200) {
       contestInfo.value = data.data
-      // 如果还没开始
-      if (data.data.status === 'not_started') {
-         // handle not started
-      } else {
-         startCountdown()
+      if (data.data.status !== 'not_started') {
+        startCountdown()
       }
     }
   } catch (e) {
@@ -202,85 +618,35 @@ const fetchContestInfo = async () => {
   }
 }
 
-
-const leftWidth = ref(window.innerWidth * 0.5) // 默认将两栏宽度设为 1:1
-const minWidth = 400 // 最小宽度
-const maxWidth = window.innerWidth * 0.8 // 最大宽度设为窗口宽度的80%
-
-// 拖动相关状态
-const isResizing = ref(false)
-const startX = ref(0)
-const startWidth = ref(0)
-
-
-
-const problem = ref({
-  id: '',
-  title: '',
-  content: '',
-  difficulty: 1,
-  timeLimit: 1000,
-  memoryLimit: 128,
-  acceptedCount: 0,
-  submissionCount: 0,
-  languages: [] as string[],
-  tags: [] as string[],
-  Role: 'user',
-  status: 'unattempted',
-})
-
-const code = ref('')
-const selectedLanguage = ref('cpp')
-const isSubmitting = ref(false)
-
-const availableLanguages = computed(() => {
-  const languageMap: Record<string, { value: string; label: string }> = {
-    cpp: { value: 'cpp', label: 'C++' },
-    c: { value: 'c', label: 'C' },
-    java: { value: 'java', label: 'Java' },
-    python: { value: 'python', label: 'Python' },
-    go: { value: 'go', label: 'Go' },
-  }
-
-  return problem.value.languages
-    .map((lang: string) => languageMap[lang as keyof typeof languageMap])
-    .filter(Boolean)
-})
-
-const renderedContent = computed(() => {
+// 交卷
+const handleFinishContest = async () => {
   try {
-    return marked(problem.value.content || '')
-  } catch (error) {
-    console.error('Markdown渲染错误:', error)
-    return '渲染错误'
+    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题。', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定交卷',
+      cancelButtonText: '取消'
+    })
+    
+    const response = await fetch(`/api/contests/${contestId}/finish`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+      }
+    })
+    const data = await response.json()
+    if (data.code === 200) {
+      ElMessage.success('交卷成功')
+      router.push(`/contest/${contestId}`)
+    } else {
+      ElMessage.error(data.message || '交卷失败')
+    }
+  } catch (err) {
+    // 用户取消
   }
-})
-
-// 拖动处理函数
-const startResize = (e: MouseEvent) => {
-  isResizing.value = true
-  startX.value = e.pageX
-  startWidth.value = leftWidth.value
-  document.addEventListener('mousemove', handleResize)
-  document.addEventListener('mouseup', stopResize)
 }
 
-const handleResize = (e: MouseEvent) => {
-  if (!isResizing.value) return
-
-  const diff = e.pageX - startX.value
-  const newWidth = Math.min(Math.max(startWidth.value + diff, minWidth), maxWidth)
-  leftWidth.value = newWidth
-}
-
-const stopResize = () => {
-  isResizing.value = false
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
-}
-
-// 获取题目列表并找到对应的题目ID
-const fetchProblemId = async () => {
+// 获取所有题目列表
+const fetchProblems = async () => {
   try {
     const response = await fetch(`/api/contests/problems/${contestId}`, {
       headers: {
@@ -294,11 +660,14 @@ const fetchProblemId = async () => {
 
     const data = await response.json()
     if (data.code === 200) {
-      const problems = data.data.problems
-      const index = problemIndex.charCodeAt(0) - 65 // 将 A,B,C 转换为 0,1,2...
-      if (index >= 0 && index < problems.length) {
-        const problemId = problems[index].id
-        // 使用实际的题目ID获取题目详情
+      allProblems.value = data.data.problems || []
+      
+      // 找到当前题目索引
+      const index = problemIndex.charCodeAt(0) - 65
+      currentProblemIndex.value = index
+      
+      if (index >= 0 && index < allProblems.value.length) {
+        const problemId = allProblems.value[index].id
         await fetchProblemDetail(problemId)
       } else {
         throw new Error('题目不存在')
@@ -312,7 +681,7 @@ const fetchProblemId = async () => {
   }
 }
 
-// 修改获取题目详情的函数
+// 获取题目详情
 const fetchProblemDetail = async (problemId: string) => {
   try {
     if (!userStore.token) {
@@ -345,9 +714,27 @@ const fetchProblemDetail = async (problemId: string) => {
         status: result.data.status || 'unattempted',
       }
 
-      // 设置默认语言
-      if (problem.value.languages.length > 0) {
-        selectedLanguage.value = 'cpp'
+      // 根据题型初始化答案
+      if (problem.value.questionType === 'CHOICE') {
+        // 如果已有保存的答案，恢复它
+        if (examAnswers.value[problem.value.id]) {
+          selectedChoices.value = examAnswers.value[problem.value.id].split(',')
+        } else {
+          selectedChoices.value = []
+        }
+      } else if (problem.value.questionType === 'BLANK') {
+        blankAnswer.value = examAnswers.value[problem.value.id] || ''
+      } else {
+        // 编程题
+        if (problem.value.languages.length > 0) {
+          selectedLanguage.value = 'cpp'
+        }
+        // 初始化Monaco编辑器（延迟到DOM更新后）
+        setTimeout(() => {
+          if (!editor && editorContainer.value) {
+            initEditor()
+          }
+        }, 100)
       }
     } else {
       throw new Error(result.message)
@@ -355,11 +742,12 @@ const fetchProblemDetail = async (problemId: string) => {
   } catch (error) {
     console.error('获取题目失败:', error)
     ElMessage.error(error instanceof Error ? error.message : '获取题目失败')
-    router.push(`/contest/${contestId}`)
+  } finally {
+    loading.value = false
   }
 }
 
-// 提交代码
+// 编程题提交
 const handleSubmit = async () => {
   if (!code.value.trim()) {
     ElMessage.warning('请输入代码')
@@ -372,7 +760,6 @@ const handleSubmit = async () => {
     return
   }
 
-  // 添加确认对话框
   const confirmed = await ElMessageBox.confirm('确认提交代码？', '提交确认', {
     confirmButtonText: '确认',
     cancelButtonText: '取消',
@@ -382,6 +769,11 @@ const handleSubmit = async () => {
   if (!confirmed) return
 
   isSubmitting.value = true
+  // 展开结果面板并切换到提交标签
+  resultPanelExpanded.value = true
+  activeTab.value = 'submit'
+  submissionResult.value = null
+
   try {
     const response = await fetch('/api/submit', {
       method: 'POST',
@@ -408,28 +800,187 @@ const handleSubmit = async () => {
 
     const result = await response.json()
     if (result.code === 200) {
-      ElMessage.success('提交成功')
-      // 在新标签页打开提交详情页面
-      window.open(`/submission/${result.data.id}`, '_blank')
+      ElMessage.success('提交成功，正在评测...')
+      // 开始轮询获取提交结果
+      pollSubmissionResult(result.data.id)
+      // 刷新题目状态
+      await fetchProblems()
     } else {
       throw new Error(result.message)
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '提交失败')
-  } finally {
     isSubmitting.value = false
   }
 }
 
+// 轮询获取提交结果
+const pollSubmissionResult = async (submissionId: string) => {
+  const maxAttempts = 30 // 最多轮询30次（30秒）
+  let attempts = 0
+
+  const poll = async () => {
+    try {
+      const response = await fetch(`/api/submission/${submissionId}`, {
+        headers: {
+          Authorization: `Bearer ${userStore.token}`,
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error('获取提交结果失败')
+      }
+
+      const result = await response.json()
+      if (result.code === 200) {
+        const submission = result.data
+        
+        // 如果评测完成（状态不是Pending或Judging）
+        if (submission.status !== 'Pending' && submission.status !== 'Judging') {
+          submissionResult.value = submission
+          isSubmitting.value = false
+          return
+        }
+
+        // 继续轮询
+        attempts++
+        if (attempts < maxAttempts) {
+          setTimeout(poll, 1000) // 1秒后再次轮询
+        } else {
+          ElMessage.warning('评测超时，请稍后查看提交记录')
+          isSubmitting.value = false
+        }
+      }
+    } catch (error) {
+      ElMessage.error('获取提交结果失败')
+      isSubmitting.value = false
+    }
+  }
+
+  poll()
+}
+
+// 运行测试样例
+const handleRunTest = async () => {
+  if (!code.value.trim()) {
+    ElMessage.warning('请输入代码')
+    return
+  }
+
+  if (!userStore.token) {
+    ElMessage.warning('请先登录')
+    router.push('/sign-in')
+    return
+  }
+
+  isRunningTest.value = true
+  testResult.value = null
+
+  try {
+    const response = await fetch('/api/run', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userStore.token}`,
+      },
+      body: JSON.stringify({
+        problemId: problem.value.id,
+        language: selectedLanguage.value,
+        code: code.value,
+        input: testInput.value,
+      }),
+    })
+
+    if (!response.ok) {
+      throw new Error('运行失败')
+    }
+
+    const result = await response.json()
+    if (result.code === 200) {
+      testResult.value = result.data
+    } else {
+      throw new Error(result.message)
+    }
+  } catch (error) {
+    testResult.value = {
+      error: error instanceof Error ? error.message : '运行失败',
+    }
+  } finally {
+    isRunningTest.value = false
+  }
+}
+
+// 切换结果面板
+const toggleResultPanel = () => {
+  resultPanelExpanded.value = !resultPanelExpanded.value
+}
+
+// 获取状态显示文本
+const getStatusText = (status: string) => {
+  const statusMap: Record<string, string> = {
+    'Accepted': '通过',
+    'Wrong Answer': '答案错误',
+    'Time Limit Exceeded': '超时',
+    'Memory Limit Exceeded': '内存超限',
+    'Runtime Error': '运行错误',
+    'Compile Error': '编译错误',
+    'System Error': '系统错误',
+    'Pending': '等待评测',
+    'Judging': '评测中',
+  }
+  return statusMap[status] || status
+}
+
+// 获取状态样式类名
+const getStatusClass = (status: string) => {
+  const classMap: Record<string, string> = {
+    'Accepted': 'status-accepted',
+    'Wrong Answer': 'status-wrong',
+    'Time Limit Exceeded': 'status-tle',
+    'Memory Limit Exceeded': 'status-mle',
+    'Runtime Error': 'status-re',
+    'Compile Error': 'status-ce',
+    'System Error': 'status-se',
+    'Pending': 'status-pending',
+    'Judging': 'status-judging',
+  }
+  return classMap[status] || ''
+}
+
+// 拖动相关
+const isResizing = ref(false)
+const startX = ref(0)
+const startWidth = ref(0)
+
+const startResize = (e: MouseEvent) => {
+  isResizing.value = true
+  startX.value = e.pageX
+  startWidth.value = leftWidth.value
+  document.addEventListener('mousemove', handleResize)
+  document.addEventListener('mouseup', stopResize)
+}
+
+const handleResize = (e: MouseEvent) => {
+  if (!isResizing.value) return
+  const diff = e.pageX - startX.value
+  const newWidth = Math.min(Math.max(startWidth.value + diff, minWidth), maxWidth)
+  leftWidth.value = newWidth
+}
+
+const stopResize = () => {
+  isResizing.value = false
+  document.removeEventListener('mousemove', handleResize)
+  document.removeEventListener('mouseup', stopResize)
+}
+
+// Monaco编辑器
 const editorContainer = ref<HTMLElement>()
 let editor: monaco.editor.IStandaloneCodeEditor
 
 const isLightTheme = inject('isLightTheme') as Ref<boolean>
 
-// 初始化编辑器
 const initEditor = () => {
   if (!editorContainer.value) return
-
 
   editor = monaco.editor.create(editorContainer.value, {
     value: code.value,
@@ -445,33 +996,50 @@ const initEditor = () => {
     formatOnPaste: true,
   })
 
-  // 监听编辑器内容变化
   editor.onDidChangeModelContent(() => {
     code.value = editor.getValue()
   })
 
-  // 监听语言变化
   watch(selectedLanguage, (newLang: string) => {
     monaco.editor.setModelLanguage(editor.getModel()!, newLang)
   })
 
-  // 监听主题变化
-  // 保持编辑器深色主题
   watch(isLightTheme, () => {
     monaco.editor.setTheme('vs-dark')
   })
 }
 
+// 工具函数
+const getDifficultyLabel = (level: number) => {
+  switch (level) {
+    case 1: return '入门'
+    case 2: return '简单'
+    case 3: return '中等'
+    case 4: return '困难'
+    case 5: return '专家'
+    default: return '未知'
+  }
+}
+
+const getDifficultyGradient = (level: number) => {
+  switch (level) {
+    case 1: return 'linear-gradient(90deg, #00b09b, #96c93d)'
+    case 2: return 'linear-gradient(90deg, #96c93d, #4facfe)'
+    case 3: return 'linear-gradient(90deg, #4facfe, #ffd700)'
+    case 4: return 'linear-gradient(90deg, #ffd700, #ff5858)'
+    case 5: return 'linear-gradient(90deg, #ff5858, #ff0000)'
+    default: return 'linear-gradient(90deg, #ccc, #ccc)'
+  }
+}
+
+// 生命周期
 onMounted(async () => {
   if (!userStore.token) {
     router.push('/sign-in')
     return
   }
   
-  // 并行获取
-  await Promise.all([fetchContestInfo(), fetchProblemId()])
-  
-  initEditor()
+  await Promise.all([fetchContestInfo(), fetchProblems()])
 })
 
 onUnmounted(() => {
@@ -482,91 +1050,204 @@ onUnmounted(() => {
     editor.dispose()
   }
 })
-// 添加获取题目状态的函数
-const getProblemStatus = (status: string) => {
-  switch (status) {
-    case 'accepted':
-      return '🟢' // 已通过
-    case 'attempted':
-      return '🔵' // 已尝试但未通过
-    default:
-      return '⚪' // 未尝试
-  }
-}
-const getDifficultyLabel = (level: number) => {
-  switch (level) {
-    case 1:
-      return '入门'
-    case 2:
-      return '简单'
-    case 3:
-      return '中等'
-    case 4:
-      return '困难'
-    case 5:
-      return '专家'
-    default:
-      return '未知'
-  }
-}
 
-const getDifficultyGradient = (level: number) => {
-  switch (level) {
-    case 1:
-      return 'linear-gradient(90deg, #00b09b, #96c93d)'
-    case 2:
-      return 'linear-gradient(90deg, #96c93d, #4facfe)'
-    case 3:
-      return 'linear-gradient(90deg, #4facfe, #ffd700)'
-    case 4:
-      return 'linear-gradient(90deg, #ffd700, #ff5858)'
-    case 5:
-      return 'linear-gradient(90deg, #ff5858, #ff0000)'
-    default:
-      return 'linear-gradient(90deg, #ccc, #ccc)'
+// 监听路由变化
+watch(() => route.params.problemIndex, async (newIndex: any) => {
+  if (newIndex && typeof newIndex === 'string') {
+    loading.value = true
+    const index = newIndex.charCodeAt(0) - 65
+    currentProblemIndex.value = index
+    
+    if (index >= 0 && index < allProblems.value.length) {
+      const problemId = allProblems.value[index].id
+      await fetchProblemDetail(problemId)
+    }
   }
-}
+})
 
 </script>
 
 <style scoped>
+/* 主容器 */
 .problem-detail-container {
   display: flex;
   position: fixed;
-  top: 64px; /* 顶部导航栏的高 */
+  top: 64px;
   left: 0;
   right: 0;
   bottom: 0;
-  overflow: hidden; /* 防止整个页面滚动 */
+  overflow: hidden;
   background: var(--slate-50);
   color: var(--text-dark);
 }
 
-.problem-description {
-  height: 100%;
-  overflow-y: auto; /* 只允许左侧内容滚动 */
-  padding: 2rem;
+/* 侧边栏样式 */
+.sidebar {
+  width: 280px;
   background: #ffffff;
   border-right: 1px solid var(--slate-200);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  left: 0;
+  top: 64px;
+  bottom: 0;
+  z-index: 100;
+}
+
+.sidebar.collapsed {
+  width: 60px;
+}
+
+.sidebar-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--slate-200);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.toggle-btn {
+  background: var(--c600);
+  color: #ffffff;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toggle-btn:hover {
+  background: var(--c700);
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.timer-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(230, 162, 60, 0.1);
+  border: 1px solid rgba(230, 162, 60, 0.3);
+  border-radius: 8px;
+  color: #e6a23c;
+  font-weight: bold;
+  margin-bottom: 1rem;
+  font-family: monospace;
+}
+
+.problem-group {
+  margin-bottom: 1.5rem;
+}
+
+.group-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-gray);
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  background: var(--slate-100);
+  border-radius: 4px;
+}
+
+.problem-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.problem-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.problem-item:hover {
+  background: var(--c100);
+  border-color: var(--c300);
+  transform: translateX(2px);
+}
+
+.problem-item.active {
+  background: var(--c600);
+  color: #ffffff;
+  border-color: var(--c600);
+}
+
+.problem-item.answered {
+  background: #e3f2fd;
+  border-color: #2196f3;
+}
+
+.problem-item.accepted {
+  background: #e8f5e9;
+  border-color: #4caf50;
+}
+
+.problem-item.attempted {
+  background: #ffebee;
+  border-color: #f44336;
+}
+
+.problem-number {
+  font-weight: bold;
+  min-width: 24px;
+  text-align: center;
+}
+
+.problem-title-short {
+  flex: 1;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧答题区域 */
+.answer-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow-y: auto;
+  transition: margin-left 0.3s ease;
+}
+
+.answer-header {
+  padding: 1.5rem 2rem;
+  border-bottom: 1px solid var(--slate-200);
+  background: #ffffff;
 }
 
 .title-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
 }
 
 .title-left {
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-.problem-status {
-  font-size: 1.5rem;
-  color: var(--text-dark);
 }
 
 .problem-title {
@@ -581,7 +1262,7 @@ const getDifficultyGradient = (level: number) => {
   font-weight: bold;
 }
 
-.title-left h1 {
+.problem-title h1 {
   margin: 0;
   font-size: 1.5rem;
   font-weight: bold;
@@ -606,66 +1287,140 @@ const getDifficultyGradient = (level: number) => {
 .action-btn:hover {
   background: var(--c700);
   border-color: var(--c700);
+}
+
+/* 答题内容区域 */
+.answer-content {
+  flex: 1;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+/* 考试题目区域 */
+.exam-question-area {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.problem-description-box {
+  background: #ffffff;
+  padding: 2rem;
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  margin-bottom: 2rem;
+}
+
+.problem-meta {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.meta-tag {
+  padding: 4px 12px;
+  background: var(--c100);
+  color: var(--c700);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* 选择题选项 */
+.choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 2rem;
+}
+
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #ffffff;
+  border: 2px solid var(--slate-200);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.option-item:hover {
+  border-color: var(--c400);
+  background: var(--c50);
+}
+
+.option-item.selected {
+  border-color: var(--c600);
+  background: var(--c100);
+}
+
+.option-checkbox {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--slate-300);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.option-item.selected .option-checkbox {
+  background: var(--c600);
+  border-color: var(--c600);
   color: #ffffff;
 }
 
-.problem-tags {
-  display: flex;
-  gap: 8px;
-  margin: 1rem 0;
-  flex-wrap: wrap;
-}
-
-.tag {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--c100);
+.option-label {
+  font-weight: bold;
+  min-width: 24px;
   color: var(--c700);
-  font-size: 0.85rem;
-  transition: all 0.3s ease;
-  font-weight: 500;
-  letter-spacing: 0.2px;
-  border: 1px solid var(--c200);
-  box-shadow: none;
 }
 
-.tag:hover {
-  background: var(--c200);
-  transform: translateY(-1px);
+.option-text {
+  flex: 1;
+  color: var(--text-dark);
 }
 
-.resizer {
-  width: 6px;
-  height: 100%;
-  background: var(--slate-200);
-  cursor: col-resize;
-  transition: background 0.2s;
+/* 填空题输入 */
+.blank-answer-input {
+  margin-bottom: 2rem;
 }
 
-.resizer:hover {
-  background: var(--c600);
+.blank-answer-input label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--text-dark);
 }
 
-.code-editor {
-  height: 100%; /* 改为100%而不是100vh */
+/* 答题操作按钮 */
+.answer-actions {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* 编程题区域 */
+.programming-area {
+  display: flex;
+  height: 100%;
+  position: relative;
+}
+
+.problem-description {
+  height: 100%;
+  overflow-y: auto;
+  padding: 2rem;
   background: #ffffff;
-  overflow: hidden; /* 确保编辑器不会滚动 */
+  border-right: 1px solid var(--slate-200);
 }
 
 .problem-header {
   margin-bottom: 2rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--slate-200);
-}
-
-.problem-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 1rem;
-  color: var(--text-dark);
 }
 
 .meta-left,
@@ -696,7 +1451,6 @@ const getDifficultyGradient = (level: number) => {
   background: var(--slate-200);
   border-radius: 3px;
   overflow: hidden;
-  position: relative;
 }
 
 .difficulty-bar {
@@ -709,15 +1463,6 @@ const getDifficultyGradient = (level: number) => {
   font-size: 0.85rem;
   color: var(--text-dark);
   white-space: nowrap;
-  min-width: 32px;
-}
-
-.difficulty, .star {
-  display: none;
-}
-
-.problem-content {
-  margin-bottom: 2rem;
 }
 
 .problem-info {
@@ -727,6 +1472,7 @@ const getDifficultyGradient = (level: number) => {
   background: var(--slate-100);
   border: 1px solid var(--slate-200);
   border-radius: 8px;
+  margin-bottom: 1rem;
 }
 
 .info-item {
@@ -736,6 +1482,30 @@ const getDifficultyGradient = (level: number) => {
 
 .info-item .label {
   color: var(--text-gray);
+}
+
+.problem-content {
+  margin-bottom: 2rem;
+}
+
+.resizer {
+  width: 6px;
+  height: 100%;
+  background: var(--slate-200);
+  cursor: col-resize;
+  transition: background 0.2s;
+}
+
+.resizer:hover {
+  background: var(--c600);
+}
+
+.code-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
 }
 
 .editor-header {
@@ -748,8 +1518,8 @@ const getDifficultyGradient = (level: number) => {
 .language-select {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3); /* 修改背景为透明 */
-  border: 1px solid rgba(255, 255, 255, 0.2); /* 边框颜色可以根据实际需求调整 */
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   color: var(--text-light);
 }
 
@@ -757,14 +1527,14 @@ const getDifficultyGradient = (level: number) => {
   padding: 0.5rem 1.5rem;
   border: none;
   border-radius: 4px;
-  background: var(--primary-color);
+  background: var(--c600);
   color: white;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .submit-btn:hover:not(:disabled) {
-  opacity: 0.9;
+  background: var(--c700);
 }
 
 .submit-btn:disabled {
@@ -782,26 +1552,333 @@ const getDifficultyGradient = (level: number) => {
   height: 100%;
 }
 
-@media (max-width: 768px) {
-  .problem-detail-container {
-    position: fixed;
-    top: 64px;
-    bottom: 0;
-  }
-
-  .problem-description,
-  .code-editor {
-    height: 50%;
-  }
+/* 结果面板 */
+.result-panel {
+  height: 40px;
+  background: #f5f5f5;
+  border-top: 1px solid var(--slate-200);
+  transition: height 0.3s ease;
+  overflow: hidden;
 }
 
+.result-panel.expanded {
+  height: 40%;
+}
+
+.panel-header {
+  height: 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 1rem;
+  background: #ffffff;
+  border-bottom: 1px solid var(--slate-200);
+  cursor: pointer;
+  user-select: none;
+}
+
+.panel-tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tab-btn {
+  padding: 0.5rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.tab-btn:hover {
+  background: var(--slate-100);
+}
+
+.tab-btn.active {
+  background: var(--c100);
+  color: var(--c700);
+  font-weight: 600;
+}
+
+.tab-btn i {
+  margin-right: 4px;
+}
+
+.toggle-panel-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.toggle-panel-btn:hover {
+  background: var(--slate-100);
+}
+
+.panel-content {
+  height: calc(100% - 40px);
+  overflow-y: auto;
+  padding: 1rem;
+  background: #fafafa;
+}
+
+/* 提交标签页 */
+.submit-tab {
+  height: 100%;
+}
+
+.submit-actions {
+  margin-bottom: 1rem;
+}
+
+.submission-result {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--slate-200);
+}
+
+.result-status {
+  font-size: 18px;
+  font-weight: bold;
+  padding: 4px 12px;
+  border-radius: 4px;
+}
+
+.result-score {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--c700);
+}
+
+.status-accepted {
+  background: #f0f9ff;
+  color: #67c23a;
+}
+
+.status-wrong,
+.status-tle,
+.status-mle,
+.status-re {
+  background: #fef0f0;
+  color: #f56c6c;
+}
+
+.status-ce {
+  background: #fdf6ec;
+  color: #e6a23c;
+}
+
+.status-pending,
+.status-judging {
+  background: #f4f4f5;
+  color: #909399;
+}
+
+.testcases {
+  margin-top: 1rem;
+}
+
+.testcase-header {
+  font-weight: bold;
+  margin-bottom: 0.5rem;
+  color: var(--text-dark);
+}
+
+.testcase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.testcase-item {
+  padding: 0.75rem;
+  border-radius: 6px;
+  border-left: 4px solid transparent;
+  background: #fafafa;
+}
+
+.testcase-item.status-accepted {
+  border-left-color: #67c23a;
+  background: #f0f9ff;
+}
+
+.testcase-item.status-wrong,
+.testcase-item.status-tle,
+.testcase-item.status-mle,
+.testcase-item.status-re {
+  border-left-color: #f56c6c;
+  background: #fef0f0;
+}
+
+.testcase-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.testcase-id {
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.testcase-status {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.testcase-details {
+  display: flex;
+  gap: 1rem;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.testcase-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(245, 108, 108, 0.1);
+  border-radius: 4px;
+  font-size: 12px;
+  color: #f56c6c;
+  font-family: monospace;
+}
+
+.compile-error,
+.runtime-error {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #fef0f0;
+  border-radius: 8px;
+  border-left: 4px solid #f56c6c;
+}
+
+.error-title {
+  font-weight: bold;
+  color: #f56c6c;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.compile-error pre,
+.runtime-error pre {
+  margin: 0;
+  padding: 0.5rem;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 13px;
+  font-family: 'Courier New', monospace;
+  color: var(--text-dark);
+}
+
+/* 测试标签页 */
+.test-tab {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.test-input-section,
+.test-output-section {
+  margin-bottom: 1rem;
+}
+
+.test-input-section label,
+.test-output-section label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: var(--text-dark);
+}
+
+.test-actions {
+  margin-bottom: 1rem;
+}
+
+.test-result {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1rem;
+}
+
+.output-box {
+  background: #fafafa;
+  border: 1px solid var(--slate-200);
+  border-radius: 4px;
+  padding: 1rem;
+  min-height: 100px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.output-box.has-error {
+  background: #fef0f0;
+  border-color: #f56c6c;
+}
+
+.output-box pre {
+  margin: 0;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  color: var(--text-dark);
+}
+
+.output-box .error-text {
+  color: #f56c6c;
+}
+
+.test-stats {
+  margin-top: 0.5rem;
+  display: flex;
+  gap: 1rem;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* 题目导航栏 */
+.navigation-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2rem;
+  background: #ffffff;
+  border-top: 1px solid var(--slate-200);
+}
+
+.nav-info {
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+/* Loading状态 */
 .loading-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--bg-color);
+  background: var(--slate-50);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -812,15 +1889,15 @@ const getDifficultyGradient = (level: number) => {
 .loading-spinner {
   width: 50px;
   height: 50px;
-  border: 3px solid rgba(255, 255, 255, 0.1);
+  border: 3px solid rgba(0, 0, 0, 0.1);
   border-radius: 50%;
-  border-top-color: var(--primary-color);
+  border-top-color: var(--c600);
   animation: spin 1s linear infinite;
 }
 
 .loading-text {
   margin-top: 1rem;
-  color: var(--text-light);
+  color: var(--text-dark);
   font-size: 1rem;
 }
 
@@ -845,3 +1922,5 @@ const getDifficultyGradient = (level: number) => {
   }
 }
 </style>
+
+

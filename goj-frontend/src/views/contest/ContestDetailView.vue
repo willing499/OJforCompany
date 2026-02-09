@@ -44,59 +44,37 @@
                 <span class="time-label">状态：</span>
                 <span class="time-value" style="color: #67c23a; font-weight: bold;">已交卷</span>
               </div>
-               <!-- 交卷按钮 -->
-               <div class="finish-btn-wrapper" v-if="contest.role !== 'public' && contest.status === 'running' && contest.userStatus !== 'submitted' && !needsToEnter">
-                  <el-button type="danger" @click="handleFinishContest">结束考试 / 交卷</el-button>
-               </div>
             </div>
           </div>
         </div>
 
-        <!-- <div class="contest-description-box" v-if="renderedDescription">
+        <div v-if="renderedDescription" class="contest-description-box">
           <h2>比赛描述</h2>
           <div class="markdown-body" v-html="renderedDescription"></div>
-        </div> -->
+        </div>
 
-        <div class="problems-section">
-          <h2>比赛题目</h2>
-          <div v-if="needsToEnter" class="enter-exam-box" style="text-align: center; padding: 40px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-top: 10px;">
-            <h3 style="margin-bottom: 10px;">需要开始考试</h3>
-            <p style="margin-bottom: 20px; color: #ccc;">本场考试为限时考试 ({{ contest.duration }} 分钟)。<br>点击下方按钮开始答题，计时开始后无法暂停。</p>
-            <el-button type="primary" size="large" @click="enterContest" :loading="entering">立即开始考试</el-button>
+        <!-- 开始答题按钮区域 -->
+        <div class="start-exam-section">
+          <div v-if="needsToEnter" class="enter-exam-box">
+            <h3>需要开始考试</h3>
+            <p>本场考试为限时考试 ({{ contest.duration }} 分钟)。<br>点击下方按钮开始答题，计时开始后无法暂停。</p>
+            <el-button type="primary" size="large" @click="enterContest" :loading="entering">
+              <i class="fas fa-play-circle"></i>
+              立即开始考试
+            </el-button>
           </div>
-          <div v-else class="problems-list">
-            <table class="problems-table">
-              <thead>
-                <tr>
-                  <th>状态</th>
-                  <th>题号</th>
-                  <th>标题</th>
-                  <th>通过率</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(problem, index) in problems" :key="problem.id">
-                  <td>{{ getProblemStatus(problem.status) }}</td>
-                  <td>{{ String.fromCharCode(65 + index) }}</td>
-                  <td>
-                    <router-link
-                      :to="`/contest/${contestId}/problem/${String.fromCharCode(65 + index)}`"
-                      class="problem-link"
-                      :class="{ disabled: !canAccessProblem }"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {{ problem.title }}
-                    </router-link>
-                  </td>
-                  <td>
-                    {{ problem.acceptedCount }}/{{ problem.submissionCount }} ({{
-                      calculateAcceptanceRate(problem)
-                    }}%)
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div v-else-if="contest.userStatus !== 'submitted'" class="start-answer-box">
+            <h3>准备就绪</h3>
+            <p>共 {{ problems.length }} 道题目，祝你顺利完成！</p>
+            <el-button type="success" size="large" @click="startAnswer">
+              <i class="fas fa-edit"></i>
+              开始答题
+            </el-button>
+          </div>
+          <div v-else class="submitted-box">
+            <i class="fas fa-check-circle"></i>
+            <h3>已交卷</h3>
+            <p>你已完成本次考试</p>
           </div>
         </div>
       </div>
@@ -222,32 +200,6 @@ const startCountdown = () => {
   
   update()
   timer.value = setInterval(update, 1000)
-}
-
-const handleFinishContest = async () => {
-  try {
-    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题。', '提示', {
-      type: 'warning',
-      confirmButtonText: '确定交卷',
-      cancelButtonText: '取消'
-    })
-    
-    const response = await fetch(`/api/contests/${contestId}/finish`, {
-      method: 'POST',
-      headers: {
-         Authorization: `Bearer ${userStore.token}`,
-      }
-    })
-    const data = await response.json()
-    if (data.code === 200) {
-      ElMessage.success('交卷成功')
-      fetchContestDetail()
-    } else {
-      ElMessage.error(data.message || '交卷失败')
-    }
-  } catch (err) {
-    // cancelled
-  }
 }
 
 // 修改函数签名，使用 Contest 接口
@@ -387,6 +339,10 @@ const enterContest = async () => {
   } finally {
     entering.value = false
   }
+}
+
+const startAnswer = () => {
+  router.push(`/contest/${contestId}/problem/A`)
 }
 
 const getProblemStatus = (status: string) => {
@@ -665,6 +621,59 @@ onMounted(() => {
 
 .rank-button i {
   font-size: 1.1em;
+}
+
+/* 开始答题区域样式 */
+.start-exam-section {
+  margin: 2rem 0;
+}
+
+.enter-exam-box,
+.start-answer-box,
+.submitted-box {
+  text-align: center;
+  padding: 3rem 2rem;
+  background: linear-gradient(135deg, #f0f7ff 0%, #e0f2fe 100%);
+  border: 2px solid #bae2fd;
+  border-radius: 12px;
+  margin-top: 1rem;
+}
+
+.enter-exam-box h3,
+.start-answer-box h3 {
+  color: #0284c7;
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.enter-exam-box p,
+.start-answer-box p {
+  color: #64748b;
+  font-size: 1rem;
+  margin-bottom: 2rem;
+  line-height: 1.6;
+}
+
+.submitted-box {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border-color: #bbf7d0;
+}
+
+.submitted-box i {
+  font-size: 4rem;
+  color: #22c55e;
+  margin-bottom: 1rem;
+}
+
+.submitted-box h3 {
+  color: #16a34a;
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.submitted-box p {
+  color: #64748b;
 }
 
 /* 确保在小屏幕上正确换行 */

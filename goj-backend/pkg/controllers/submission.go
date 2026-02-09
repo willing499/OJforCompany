@@ -400,31 +400,62 @@ func GetSubmissionDetail(c *gin.Context) {
 
 	// 构造返回数据
 	response := gin.H{
-		"id":              submission.ID,
-		"userId":          submission.UserID,
-		"username":        submission.Username,
-		"userAvatar":      submission.UserAvatar,
-		"problemId":       submission.ProblemID,
-		"problemTitle":    submission.ProblemTitle,
-		"language":        submission.Language,
-		"code":            submission.Code,
-		"status":          submission.Status,
-		"timeUsed":        submission.TimeUsed,
-		"memoryUsed":      submission.MemoryUsed,
-		"errorInfo":       submission.ErrorInfo,
-		"submitTime":      submission.SubmitTime,
-		"judgeTime":       submission.JudgeTime,
-		"testcasesStatus": submission.TestcasesStatus, // 直接使用，因为已经是[]string类型
-		"testcasesInfo":   submission.TestcasesInfo,   // 直接使用，因为已经是[]string类型
-		"testCaseResults": []types.TestCaseResult{},   // 初始化为空数组
+		"id":           submission.ID,
+		"userId":       submission.UserID,
+		"username":     submission.Username,
+		"userAvatar":   submission.UserAvatar,
+		"problemId":    submission.ProblemID,
+		"problemTitle": submission.ProblemTitle,
+		"language":     submission.Language,
+		"code":         submission.Code,
+		"status":       submission.Status,
+		"timeUsed":     submission.TimeUsed,
+		"memoryUsed":   submission.MemoryUsed,
+		"errorInfo":    submission.ErrorInfo,
+		"submitTime":   submission.SubmitTime,
+		"judgeTime":    submission.JudgeTime,
+		"testcases":    []gin.H{}, // 前端期望的字段名
+		"compileError": "",        // 编译错误
 	}
 
-	// 只需要解析详细的测试点结果
+	// 解析详细的测试点结果
 	if submission.TestCaseResults != "" {
 		var results []types.TestCaseResult
 		if err := json.Unmarshal([]byte(submission.TestCaseResults), &results); err == nil {
-			response["testCaseResults"] = results
+			testcases := make([]gin.H, len(results))
+			for i, tc := range results {
+				testcases[i] = gin.H{
+					"id":     i + 1,
+					"status": tc.Status,
+					"time":   tc.TimeUsed,
+					"memory": tc.MemoryUsed,
+					"error":  tc.ErrorInfo,
+				}
+			}
+			response["testcases"] = testcases
 		}
+	} else if len(submission.TestcasesStatus) > 0 {
+		// 兼容旧版测试点状态
+		testcases := make([]gin.H, len(submission.TestcasesStatus))
+		for i, status := range submission.TestcasesStatus {
+			tc := gin.H{
+				"id":     i + 1,
+				"status": status,
+				"time":   0,
+				"memory": 0,
+				"error":  nil,
+			}
+			if i < len(submission.TestcasesInfo) {
+				tc["error"] = submission.TestcasesInfo[i]
+			}
+			testcases[i] = tc
+		}
+		response["testcases"] = testcases
+	}
+
+	// 如果有编译错误，设置compileError字段
+	if submission.Status == types.StatusCompileError && submission.ErrorInfo != "" {
+		response["compileError"] = submission.ErrorInfo
 	}
 
 	c.JSON(http.StatusOK, gin.H{

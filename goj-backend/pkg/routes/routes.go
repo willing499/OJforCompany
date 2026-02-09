@@ -76,6 +76,7 @@ func SetupRoutes(r *gin.Engine) {
 		protected.GET("/submissions", controllers.GetSubmissions)         // 通用查询，支持所有查询参数
 		protected.GET("/submission/:ID", controllers.GetSubmissionDetail) // 获取单个提交
 		protected.POST("/submit", controllers.CreateSubmission)           // 创建提交（兼容编程题）
+		protected.POST("/run", controllers.RunCode)                       // 运行测试样例（不保存）
 		protected.POST("/submit/exam", controllers.SubmitExamAnswer)      // 提交考试答案（选择题/填空题）
 
 		// 用户相关路由

@@ -15,14 +15,6 @@
             <div class="contest-status" :class="getStatusClass(contest)">
               {{ getStatusText(contest) }}
             </div>
-            <router-link
-              :to="`/contest/${contestId}/rank`"
-              target="_blank"
-              class="rank-button"
-            >
-              <i class="fas fa-trophy"></i>
-              排行榜
-            </router-link>
           </div>
           <div class="contest-info">
             <div class="time-section">
@@ -47,6 +39,10 @@
               <div class="time-item" v-if="contest.userStatus === 'submitted'">
                 <span class="time-label">状态：</span>
                 <span class="time-value" style="color: #67c23a; font-weight: bold;">已交卷</span>
+              </div>
+              <div class="time-item" v-if="contest.userStatus === 'submitted' && contest.userScore !== undefined">
+                <span class="time-label">得分：</span>
+                <span class="time-value" style="color: #409eff; font-weight: bold; font-size: 1.2em;">{{ contest.userScore }} / {{ contest.totalScore }}</span>
               </div>
             </div>
           </div>
@@ -78,7 +74,10 @@
           <div v-else class="submitted-box">
             <i class="fas fa-check-circle"></i>
             <h3>已交卷</h3>
-            <p>你已完成本次考试</p>
+            <p v-if="contest.userScore !== undefined">
+              你的得分：<strong style="color: var(--c600); font-size: 1.5em;">{{ contest.userScore }}</strong> / {{ contest.totalScore }}
+            </p>
+            <p v-else>你已完成本次考试</p>
           </div>
         </div>
       </div>
@@ -110,6 +109,8 @@ interface Contest {
   userStartTime?: string
   userEndTime?: string
   userStatus?: string
+  userScore?: number
+  totalScore?: number
 }
 
 interface Problem {
@@ -332,9 +333,8 @@ const enterContest = async () => {
     
     if (response.ok) {
       ElMessage.success('开始考试！计时已开始')
-      needsToEnter.value = false
-      // 重新获取比赛详情以更新倒计时信息 (userEndTime)
-      fetchContestDetail()
+      // 直接跳转到第一题
+      router.push(`/contest/${contestId}/problem/1`)
     } else {
       ElMessage.error(data.message || '进入失败')
     }

@@ -12,8 +12,8 @@
           <el-option label="选择题" value="CHOICE" />
           <el-option label="填空题" value="BLANK" />
         </el-select>
-        <div>
-          <button @click="debounceSearch" class="page-btn">搜索</button>
+        <div class="filter-action">
+          <button @click="debounceSearch" class="page-btn">筛选</button>
         </div>
       </div>
     </div>
@@ -321,6 +321,13 @@ onMounted(() => {
   display: flex;
   gap: 16px;
   align-items: center;
+}
+
+.filter-action {
+  padding: 6px;
+  background: #f3f4f6;
+  border: 1px solid var(--slate-200);
+  border-radius: 6px;
 }
 
 .search-box input {

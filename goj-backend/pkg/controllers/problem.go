@@ -399,9 +399,10 @@ func AddProblem(c *gin.Context) {
 // GetAdminProblems 获取题目管理列表
 func GetAdminProblems(c *gin.Context) {
 	var params struct {
-		Page     int    `form:"page,default=1"`
-		PageSize int    `form:"pageSize,default=20"`
-		Search   string `form:"search"`
+		Page         int    `form:"page,default=1"`
+		PageSize     int    `form:"pageSize,default=20"`
+		Search       string `form:"search"`
+		QuestionType string `form:"questionType"`
 	}
 
 	if err := c.ShouldBindQuery(&params); err != nil {
@@ -418,6 +419,10 @@ func GetAdminProblems(c *gin.Context) {
 	// 搜索条件
 	if params.Search != "" {
 		query = query.Where("title LIKE ? OR id LIKE ?", "%"+params.Search+"%", "%"+params.Search+"%")
+	}
+
+	if params.QuestionType != "" {
+		query = query.Where("question_type = ?", params.QuestionType)
 	}
 
 	// 计算总数

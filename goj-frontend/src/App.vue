@@ -3,7 +3,7 @@
     <div v-if="appStore.notification.show" class="notification" :class="appStore.notification.type">
       {{ appStore.notification.message }}
     </div>
-    <nav class="main-nav">
+    <nav class="main-nav" v-if="showNav">
       <div class="nav-left">
         <router-link to="/" class="logo">
           <img src="/images/logo/GOJ_LOGO.svg" alt="goj" class="goj-logo" />
@@ -65,7 +65,7 @@
         </div>
       </div>
     </nav>
-    <main class="main-content">
+    <main class="main-content" :class="{ 'no-nav': !showNav }">
       <router-view />
     </main>
     <FooterComponent v-if="showFooter" />
@@ -186,6 +186,11 @@ export default defineComponent({
       return route.path === '/'
     })
 
+    const showNav = computed(() => {
+      // 隐藏做题页面的导航栏
+      return !route.path.match(/^\/contest\/[^\/]+\/problem\/[^\/]+$/)
+    })
+
     provide('isLightTheme', isLightTheme)
 
     const cycleTheme = () => {
@@ -238,6 +243,7 @@ export default defineComponent({
       navItems,
       handleNavClick,
       showFooter,
+      showNav,
       cycleTheme,
       showColorPicker,
       customColor,
@@ -438,6 +444,11 @@ body {
 
 .main-content {
   flex: 1;
+}
+
+.main-content.no-nav {
+  margin-top: 0;
+  padding-top: 0;
 }
 
 .user-menu {

@@ -22,7 +22,8 @@ type RunRequest struct {
 	ProblemID string `json:"problemId" binding:"required"`
 	Language  string `json:"language" binding:"required"`
 	Code      string `json:"code" binding:"required"`
-	Input     string `json:"input"` // 用户输入的测试数据
+	Input     string `json:"input"`     // 用户输入的测试数据
+	ContestID string `json:"contestId"` // 考试ID（可选）
 }
 
 // RunResult 运行结果
@@ -166,6 +167,31 @@ func RunCode(c *gin.Context) {
 			"data":    nil,
 		})
 		return
+	}
+
+	// 如果是比赛题目，检查是否已交卷
+	if req.ContestID != "" {
+		var contest models.Contest
+		if err := config.DB.First(&contest, "id = ?", req.ContestID).Error; err == nil {
+			// 检查权限（私有比赛）
+			if contest.Role != "public" {
+				userRole := c.GetString("role")
+				// 管理员可以绕过
+				if userRole != "admin" {
+					var cu models.ContestUser
+					if err := config.DB.Where("contest_id = ? AND user_id = ?", req.ContestID, userID).First(&cu).Error; err == nil {
+						if cu.Status == "submitted" {
+							c.JSON(http.StatusForbidden, gin.H{
+								"code":    403,
+								"message": "已交卷，无法运行代码",
+								"data":    nil,
+							})
+							return
+						}
+					}
+				}
+			}
+		}
 	}
 
 	// 检查题目是否存在（可选，用于获取限制）

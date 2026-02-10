@@ -26,16 +26,17 @@ const routes: Array<RouteRecordRaw> = [
     name: 'sign-up',
     component: () => import('@/views/auth/SignUpView.vue'),
   },
-  {
-    path: '/problems',
-    name: 'problems',
-    component: () => import('@/views/problem/ProblemsView.vue'),
-  },
-  {
-    path: '/problem/:id',
-    name: 'problem-detail',
-    component: () => import('@/views/problem/ProblemDetailView.vue'),
-  },
+  // [Disabled] 禁用题库相关路由
+  // {
+  //   path: '/problems',
+  //   name: 'problems',
+  //   component: () => import('@/views/problem/ProblemsView.vue'),
+  // },
+  // {
+  //   path: '/problem/:id',
+  //   name: 'problem-detail',
+  //   component: () => import('@/views/problem/ProblemDetailView.vue'),
+  // },
   {
     path: '/contests',
     name: 'contests',
@@ -46,39 +47,42 @@ const routes: Array<RouteRecordRaw> = [
     name: 'contest-detail',
     component: () => import('@/views/contest/ContestDetailView.vue'),
   },
-  {
-    path: '/discuss',
-    name: 'discuss',
-    component: () => import('@/views/discuss/DiscussView.vue'),
-  },
-  {
-    path: '/discuss/new',
-    name: 'discuss-new',
-    component: () => import('@/views/discuss/DiscussEditView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/discuss/:id',
-    name: 'discuss-detail',
-    component: () => import('@/views/discuss/DiscussDetailView.vue'),
-  },
-  {
-    path: '/discuss/edit/:id?',
-    name: 'discuss-edit',
-    component: () => import('@/views/discuss/DiscussEditView.vue'),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: '/rank/:page?',
-    name: 'rank',
-    component: () => import('@/views/rank/RankView.vue'),
-  },
+  // [Disabled] 禁用讨论功能
+  // {
+  //   path: '/discuss',
+  //   name: 'discuss',
+  //   component: () => import('@/views/discuss/DiscussView.vue'),
+  // },
+  // {
+  //   path: '/discuss/new',
+  //   name: 'discuss-new',
+  //   component: () => import('@/views/discuss/DiscussEditView.vue'),
+  //   meta: { requiresAuth: true },
+  // },
+  // {
+  //   path: '/discuss/:id',
+  //   name: 'discuss-detail',
+  //   component: () => import('@/views/discuss/DiscussDetailView.vue'),
+  // },
+  // {
+  //   path: '/discuss/edit/:id?',
+  //   name: 'discuss-edit',
+  //   component: () => import('@/views/discuss/DiscussEditView.vue'),
+  //   meta: { requiresAuth: true },
+  // },
+  // [Disabled] 禁用排名功能
+  // {
+  //   path: '/rank/:page?',
+  //   name: 'rank',
+  //   component: () => import('@/views/rank/RankView.vue'),
+  // },
   {
     path: '/submissions',
     name: 'submissions',
     component: () => import('@/views/submission/SubmissionView.vue'),
     meta: {
       requiresAuth: true,
+      requiresAdmin: true, // [Modified] 仅管理员可访问
     },
   },
   {
@@ -87,26 +91,34 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('@/views/submission/SubmissionDetailView.vue'),
     meta: {
       requiresAuth: true,
+      requiresAdmin: true, // [Modified] 仅管理员可访问
     },
   },
+  // [Disabled] 禁用群组功能
+  // {
+  //   path: '/groups',
+  //   name: 'groups',
+  //   component: () => import('@/views/group/GroupsView.vue'),
+  // },
   {
-    path: '/groups',
-    name: 'groups',
-    component: () => import('@/views/group/GroupsView.vue'),
-  },
-  {
-    path: '/profile/:username?',
+    path: '/profile',
     name: 'profile',
-    component: () => import('@/views/user/UserProfileView.vue'),
-    props: true,
-    meta: { requiresAuth: false },
-  },
-  {
-    path: '/settings',
-    name: 'settings',
-    component: () => import('@/views/user/components/UserSettings.vue'),
+    component: () => import('@/views/user/components/UserProfile.vue'),
     meta: { requiresAuth: true },
   },
+  {
+    path: '/change-password',
+    name: 'change-password',
+    component: () => import('@/views/user/components/ChangePassword.vue'),
+    meta: { requiresAuth: true },
+  },
+  // [Disabled] 禁用设置功能
+  // {
+  //   path: '/settings',
+  //   name: 'settings',
+  //   component: () => import('@/views/user/components/UserSettings.vue'),
+  //   meta: { requiresAuth: true },
+  // },
   {
     path: '/admin',
     name: 'admin',
@@ -196,21 +208,24 @@ const routes: Array<RouteRecordRaw> = [
       problemIndex: route.params.problemIndex,
     }),
   },
-  {
-    path: '/contest/:id/rank',
-    name: 'contest-rank',
-    component: () => import('@/views/contest/ContestRankView.vue'),
-  },
-  {
-    path: '/contest/:id/participants',
-    name: 'contest-participants',
-    component: () => import('@/views/contest/ContestParticipantsView.vue'),
-  },
-  {
-    path: '/about',
-    name: 'about',
-    component: () => import('@/views/AboutView.vue'),
-  },
+  // [Disabled] 禁用考试排名功能
+  // {
+  //   path: '/contest/:id/rank',
+  //   name: 'contest-rank',
+  //   component: () => import('@/views/contest/ContestRankView.vue'),
+  // },
+  // [Disabled] 禁用考试参与者功能
+  // {
+  //   path: '/contest/:id/participants',
+  //   name: 'contest-participants',
+  //   component: () => import('@/views/contest/ContestParticipantsView.vue'),
+  // },
+  // [Disabled] 禁用关于页面
+  // {
+  //   path: '/about',
+  //   name: 'about',
+  //   component: () => import('@/views/AboutView.vue'),
+  // },
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
@@ -223,7 +238,7 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore()
 
   if (to.meta.requiresAdmin && userStore.userInfo?.role !== 'admin') {
@@ -233,9 +248,30 @@ router.beforeEach((to, from, next) => {
 
   if (to.meta.requiresAuth && !userStore.isAuthenticated) {
     next({ name: 'sign-in', query: { redirect: to.fullPath } })
-  } else {
-    next()
+    return
   }
+
+  // 检查用户是否已交卷（仅对普通用户）
+  if (to.name === 'contest-problem' && userStore.userInfo?.role !== 'admin') {
+    const contestId = to.params.id as string
+    if (contestId) {
+      try {
+        const response = await fetch(`/api/contests/${contestId}`, {
+          headers: { Authorization: `Bearer ${userStore.token}` }
+        })
+        const data = await response.json()
+        if (data.code === 200 && data.data.userStatus === 'submitted') {
+          // 已交卷，阻止进入题目页面，跳转到比赛详情页
+          next({ name: 'contest-detail', params: { id: contestId } })
+          return
+        }
+      } catch (e) {
+        console.error('检查考试状态失败:', e)
+      }
+    }
+  }
+
+  next()
 })
 
 export default router

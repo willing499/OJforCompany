@@ -135,14 +135,11 @@
             </td>
             <td>
               <div class="user-info">
-                <img
-                  :src="submission.userAvatar || '/images/avatars/default-avatar.png'"
-                  alt="avatar"
-                />
                 <router-link
                   :to="`/profile/${submission.username}`"
                   target="_blank"
                   rel="noopener noreferrer"
+                  class="username-link"
                 >
                   {{ submission.username }}
                 </router-link>
@@ -751,7 +748,7 @@ watch(
   align-items: center;
   gap: 0.8rem;
   padding: 0.3rem;
-  border-radius: 20px;
+  border-radius: 8px;
   transition: all 0.3s ease;
 }
 
@@ -759,32 +756,16 @@ watch(
   background: var(--slate-100);
 }
 
-.user-info img {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--slate-200);
-  transition: transform 0.3s ease;
+.username-link {
+  color: var(--c600);
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.3s ease;
 }
 
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.user-info img {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--slate-200);
-  transition: transform 0.3s ease;
-}
-
-.user-info:hover img {
-  transform: scale(1.1);
+.username-link:hover {
+  color: var(--c700);
+  text-decoration: underline;
 }
 
 .submission-table a {

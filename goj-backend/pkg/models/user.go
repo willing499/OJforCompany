@@ -17,6 +17,10 @@ type User struct {
 	Email        string         `gorm:"size:100;not null;unique"`
 	PasswordHash string         `gorm:"size:255;not null"`
 
+	// 个人信息字段
+	RealName string `gorm:"size:100"` // 真实姓名
+	School   string `gorm:"size:200"` // 学校
+
 	// 以下弃用
 	Avatar           string `gorm:"size:255"`             // 用户头像URL
 	Bio              string `gorm:"type:text"`            // 用户个人简介
@@ -36,6 +40,8 @@ func (u *User) ToDTO() *types.User {
 		ID:               u.ID,
 		Username:         u.Username,
 		Email:            u.Email,
+		RealName:         u.RealName,
+		School:           u.School,
 		Avatar:           u.Avatar,
 		Bio:              u.Bio,
 		Role:             u.Role,

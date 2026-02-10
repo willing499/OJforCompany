@@ -6,7 +6,7 @@
     <nav class="main-nav" v-if="showNav">
       <div class="nav-left">
         <router-link to="/" class="logo">
-          <img src="/images/logo/GOJ_LOGO.svg" alt="goj" class="goj-logo" />
+          <img src="/src/image/TiGER.png" alt="TiGER" class="tiger-logo" />
         </router-link>
       </div>
       <div v-if="!isMobileMenuClosed" class="mobile-overlay" @click="toggleMobileMenu"></div>
@@ -42,17 +42,14 @@
 
         <template v-if="!userStore.isAuthenticated">
           <router-link to="/sign-in" class="sign-in">登录</router-link>
-          <router-link to="/sign-up" class="sign-up">注册</router-link>
+          <!-- [Disabled] 禁用公开注册 -->
+          <!-- <router-link to="/sign-up" class="sign-up">注册</router-link> -->
         </template>
         <div v-else class="user-menu" @click="toggleUserMenu" ref="userMenuRef">
-          <img
-            :src="userStore.userAvatar || '/images/avatars/default-avatar.png'"
-            :alt="userStore.userInfo?.username"
-            class="user-avatar"
-          />
+          <span class="username-display">{{ userStore.userInfo?.username }}</span>
           <div v-show="showUserMenu" class="user-dropdown">
-            <!-- <router-link to="/profile" class="dropdown-item">个人主页</router-link> -->
-            <!-- <router-link to="/settings" class="dropdown-item">设置</router-link> -->
+            <router-link to="/profile" class="dropdown-item">个人信息</router-link>
+            <router-link to="/change-password" class="dropdown-item">修改密码</router-link>
             <router-link
               v-if="userStore.userInfo?.role === 'admin'"
               to="/admin"
@@ -166,15 +163,15 @@ export default defineComponent({
       document.removeEventListener('click', handleClickOutside)
     })
 
-    const navItems = [
-      // { path: '/', name: '首页' },
-      { path: '/contests', name: '比赛' },
-      { path: '/problems', name: '题库' },
-      { path: '/submissions', name: '测评' },
-      // { path: '/groups', name: '群组' },
-      // { path: '/discuss', name: '讨论' },
-      // { path: '/rank', name: '排名' },
-    ]
+    // 根据用户角色显示不同的导航项
+    const navItems = computed(() => {
+      const items = [{ path: '/contests', name: '考试' }]
+      // 只有管理员可以看到测评
+      if (userStore.userInfo?.role === 'admin') {
+        items.push({ path: '/submissions', name: '测评' })
+      }
+      return items
+    })
 
     const handleNavClick = () => {
       if (isMobile.value) {
@@ -351,7 +348,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 2rem;
+  padding: 0.75rem 2rem;
   background-color: var(--nav-bg-dark);
   backdrop-filter: blur(10px);
   position: fixed;
@@ -359,10 +356,13 @@ body {
   box-sizing: border-box;
   top: 0;
   z-index: 1000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .light-theme .main-nav {
   background-color: var(--nav-bg-light);
+  border-bottom: 1px solid var(--slate-200);
 }
 
 .nav-left .logo {
@@ -370,8 +370,8 @@ body {
   align-items: center;
 }
 
-.goj-logo {
-  height: 2rem;
+.tiger-logo {
+  height: 3rem;
   width: auto;
 }
 
@@ -387,11 +387,15 @@ body {
   color: var(--text-light);
   text-decoration: none;
   font-weight: 500;
+  font-size: 1.125rem;
   transition: color 0.3s;
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
 }
 
 .nav-center a:hover {
   color: var(--primary-color);
+  border-bottom-color: var(--primary-color);
 }
 
 .nav-right {
@@ -456,35 +460,49 @@ body {
   cursor: pointer;
 }
 
-.user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
+.username-display {
+  padding: 0.5rem 1rem;
+  color: var(--text-light);
+  font-weight: 500;
+  border-radius: 4px;
+  transition: all 0.3s;
+}
+
+.username-display:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.light-theme .username-display {
+  color: var(--text-dark);
+}
+
+.light-theme .username-display:hover {
+  background-color: var(--slate-100);
 }
 
 .user-dropdown {
   position: absolute;
   top: 100%;
   right: 0;
-  background: var(--nav-bg-dark);
+  background: white;
   backdrop-filter: blur(10px);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 0.5rem 0;
   min-width: 150px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--slate-200);
 }
 
 .dropdown-item {
   display: block;
   padding: 0.5rem 1rem;
-  color: var(--text-light);
+  color: var(--text-dark);
   text-decoration: none;
   transition: background-color 0.3s;
 }
 
 .dropdown-item:hover {
-  background-color: var(--nav-bg-light);
+  background-color: var(--slate-100);
 }
 
 button.dropdown-item {

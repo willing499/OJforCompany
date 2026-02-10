@@ -95,7 +95,9 @@ func CreateSubmission(c *gin.Context) {
 				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权提交到此比赛"})
 				return
 			}
-			if cu.Status == "submitted" {
+			// 管理员可以绕过已交卷限制
+			userRole := c.GetString("role")
+			if cu.Status == "submitted" && userRole != "admin" {
 				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "已交卷，无法提交"})
 				return
 			}
@@ -609,7 +611,9 @@ func submitExamQuestionAnswer(c *gin.Context, req SubmitRequest, userID uint, ex
 				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权提交到此考试"})
 				return
 			}
-			if cu.Status == "submitted" {
+			// 管理员可以绕过已交卷限制
+			userRole := c.GetString("role")
+			if cu.Status == "submitted" && userRole != "admin" {
 				c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "已交卷，无法提交"})
 				return
 			}

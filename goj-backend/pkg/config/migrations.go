@@ -74,6 +74,29 @@ func AutoMigrate() error {
 		}
 	}
 
+	// 添加 real_name 和 school 列到 users 表
+	if !DB.Migrator().HasColumn(&models.User{}, "real_name") {
+		if err := DB.Migrator().AddColumn(&models.User{}, "real_name"); err != nil {
+			return fmt.Errorf("failed to add real_name column: %v", err)
+		}
+		log.Println("Added real_name column to users table")
+	}
+
+	if !DB.Migrator().HasColumn(&models.User{}, "school") {
+		if err := DB.Migrator().AddColumn(&models.User{}, "school"); err != nil {
+			return fmt.Errorf("failed to add school column: %v", err)
+		}
+		log.Println("Added school column to users table")
+	}
+
+	// 添加 problem_scores 列到 contests 表
+	if !DB.Migrator().HasColumn(&models.Contest{}, "problem_scores") {
+		if err := DB.Migrator().AddColumn(&models.Contest{}, "problem_scores"); err != nil {
+			return fmt.Errorf("failed to add problem_scores column: %v", err)
+		}
+		log.Println("Added problem_scores column to contests table")
+	}
+
 	// 创建 discussion_seq 表
 	if err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS discussion_seq (

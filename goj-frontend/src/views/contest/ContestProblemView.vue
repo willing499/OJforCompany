@@ -88,7 +88,7 @@
             </div>
           </div>
           <div class="title-actions">
-            <div v-if="remainingTime > 0" class="timer-box header-timer">
+            <div v-if="remainingTime > 0 && contestInfo?.userStatus !== 'submitted'" class="timer-box header-timer">
               <span>{{ formatTime(remainingTime) }}</span>
             </div>
             <div class="nav-controls" v-if="allProblems.length">
@@ -636,12 +636,7 @@ const startCountdown = () => {
     
     if (diff <= 0) {
       clearInterval(timer.value)
-      ElMessageBox.alert('考试时间已到，正在退出...', '提醒', {
-        confirmButtonText: '确定',
-        callback: () => {
-          router.push(`/contest/${contestId}`)
-        }
-      })
+      // 时间到了，停止倒计时，不强制退出
     }
   }
   
@@ -1082,6 +1077,7 @@ const handleRunTest = async () => {
         language: selectedLanguage.value,
         code: code.value,
         input: testInput.value,
+        contestId: contestId,
       }),
     })
 

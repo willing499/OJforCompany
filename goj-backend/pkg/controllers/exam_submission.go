@@ -56,8 +56,9 @@ func BatchSubmitAnswers(c *gin.Context) {
 		return
 	}
 
-	// 检查权限
-	if contest.Role != "public" {
+	// 检查权限（管理员除外）
+	userRole := c.GetString("role")
+	if contest.Role != "public" && userRole != "admin" {
 		var cu models.ContestUser
 		if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
 			c.JSON(http.StatusForbidden, gin.H{

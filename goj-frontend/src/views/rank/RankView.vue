@@ -43,11 +43,6 @@
               <td>{{ user.rank }}</td>
               <td>
                 <div class="user-info">
-                  <img
-                    :src="user.avatar || '/images/avatars/default-avatar.png'"
-                    :alt="user.username"
-                    class="user-avatar"
-                  />
                   <router-link :to="`/profile/${user.username}`" class="username-link">
                     {{ user.username }}
                   </router-link>
@@ -513,13 +508,6 @@ onMounted(() => {
 .rank-table th {
   color: var(--primary-color);
   border-bottom: 2px solid rgba(var(--primary-color-rgb), 0.3);
-}
-
-.user-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 2px solid rgba(var(--primary-color-rgb), 0.3);
 }
 
 .top-three {

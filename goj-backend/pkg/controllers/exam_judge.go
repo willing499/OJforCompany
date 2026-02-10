@@ -10,6 +10,13 @@ import (
 
 // JudgeUserExamAnswers 判定用户所有选择题和填空题答案
 func JudgeUserExamAnswers(contestID uint, userID uint) (int, error) {
+	// 获取比赛信息以读取题目分数配置
+	var contest models.Contest
+	if err := config.DB.First(&contest, contestID).Error; err != nil {
+		log.Printf("[Judge] Failed to get contest %d: %v", contestID, err)
+		return 0, err
+	}
+
 	// 获取用户所有答题记录
 	var answers []models.UserExamAnswer
 	if err := config.DB.Where("exam_id = ? AND user_id = ?", contestID, userID).
@@ -27,14 +34,22 @@ func JudgeUserExamAnswers(contestID uint, userID uint) (int, error) {
 			continue
 		}
 
+		// 从比赛配置中获取题目分数
+		maxScore := 10 // 默认10分
+		if contest.ProblemScores != nil {
+			if configuredScore, exists := contest.ProblemScores[answer.ProblemID]; exists && configuredScore > 0 {
+				maxScore = configuredScore
+			}
+		}
+
 		// 根据题型判题
 		var isCorrect bool
 		var score int
 
 		if examQuestion.QuestionType == models.QuestionTypeChoice {
-			isCorrect, score = judgeChoiceQuestion(&answer, &examQuestion)
+			isCorrect, score = judgeChoiceQuestion(&answer, &examQuestion, maxScore)
 		} else if examQuestion.QuestionType == models.QuestionTypeBlank {
-			isCorrect, score = judgeBlankQuestion(&answer, &examQuestion)
+			isCorrect, score = judgeBlankQuestion(&answer, &examQuestion, maxScore)
 		} else {
 			// 编程题不在这里判
 			continue
@@ -50,24 +65,16 @@ func JudgeUserExamAnswers(contestID uint, userID uint) (int, error) {
 		}
 
 		judgedCount++
-		log.Printf("[Judge] Problem %s: %v, Score: %d", answer.ProblemID, isCorrect, score)
+		log.Printf("[Judge] Problem %s: %v, Score: %d/%d", answer.ProblemID, isCorrect, score, maxScore)
 	}
 
 	return judgedCount, nil
 }
 
 // judgeChoiceQuestion 判定选择题
-func judgeChoiceQuestion(answer *models.UserExamAnswer, examQuestion *models.ExamQuestion) (bool, int) {
+func judgeChoiceQuestion(answer *models.UserExamAnswer, examQuestion *models.ExamQuestion, maxScore int) (bool, int) {
 	if examQuestion.ChoiceDetail == nil {
 		return false, 0
-	}
-
-	// 获取题目分数
-	var problem models.Problem
-	maxScore := 10 // 默认10分
-	if err := config.DB.First(&problem, "id = ?", answer.ProblemID).Error; err == nil {
-		// Problem表可能没有score字段，这里暂时用默认值
-		// TODO: 如果需要从problem.json读取，需要添加读取逻辑
 	}
 
 	correctAnswer := examQuestion.ChoiceDetail.CorrectAnswer
@@ -135,13 +142,10 @@ func judgeChoiceQuestion(answer *models.UserExamAnswer, examQuestion *models.Exa
 }
 
 // judgeBlankQuestion 判定填空题
-func judgeBlankQuestion(answer *models.UserExamAnswer, examQuestion *models.ExamQuestion) (bool, int) {
+func judgeBlankQuestion(answer *models.UserExamAnswer, examQuestion *models.ExamQuestion, maxScore int) (bool, int) {
 	if examQuestion.BlankDetail == nil {
 		return false, 0
 	}
-
-	// 获取题目分数
-	maxScore := 10 // 默认10分
 
 	userAnswer := answer.UserAnswer
 	correctAnswers := examQuestion.BlankDetail.CorrectAnswers

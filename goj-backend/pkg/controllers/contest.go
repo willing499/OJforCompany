@@ -81,13 +81,14 @@ type ContestListParams struct {
 
 // 添加比赛请求结构
 type AddContestRequest struct {
-	Title       string   `json:"title" binding:"required"`
-	Description string   `json:"description" binding:"required"`
-	StartTime   string   `json:"startTime" binding:"required"`
-	EndTime     string   `json:"endTime" binding:"required"`
-	Role        string   `json:"role" binding:"required"`
-	Problems    []string `json:"problems" binding:"required"`
-	Duration    int      `json:"duration"` // 新增时长参数
+	Title         string                  `json:"title" binding:"required"`
+	Description   string                  `json:"description" binding:"required"`
+	StartTime     string                  `json:"startTime" binding:"required"`
+	EndTime       string                  `json:"endTime" binding:"required"`
+	Role          string                  `json:"role" binding:"required"`
+	Problems      []string                `json:"problems" binding:"required"`
+	ProblemScores models.ProblemScoresMap `json:"problemScores"` // 题目分数映射
+	Duration      int                     `json:"duration"`      // 新增时长参数
 }
 
 // GetContests 获取比赛列表
@@ -369,13 +370,14 @@ func UpdateContest(c *gin.Context) {
 
 	// 更新比赛
 	contest := models.Contest{
-		Title:       req.Title,
-		Description: req.Description,
-		StartTime:   startTime,
-		EndTime:     endTime,
-		Role:        req.Role,
-		Problems:    strings.Join(sortedProblems, ","),
-		Duration:    req.Duration, // Update duration
+		Title:         req.Title,
+		Description:   req.Description,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		Role:          req.Role,
+		Problems:      strings.Join(sortedProblems, ","),
+		ProblemScores: req.ProblemScores, // 保存题目分数映射
+		Duration:      req.Duration,      // Update duration
 	}
 
 	if err := config.DB.Model(&models.Contest{}).Where("id = ?", contestID).Updates(&contest).Error; err != nil {
@@ -493,14 +495,20 @@ func EnterContest(c *gin.Context) {
 		return
 	}
 
-	// 3. 私有比赛检查授权
+	// 3. 私有比赛检查授权（管理员跳过）
+	userRole := c.GetString("role")
+	if userRole == "admin" {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "管理员进入成功"})
+		return
+	}
+
 	var cu models.ContestUser
 	if err := config.DB.Where("contest_id = ? AND user_id = ?", contestID, userID).First(&cu).Error; err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "未获得此考试授权"})
 		return
 	}
 
-	// 4. 检查状态
+	// 4. 检查状态（管理员已在上面返回）
 	if cu.Status == "submitted" {
 		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "考试已交卷，无法再次进入"})
 		return

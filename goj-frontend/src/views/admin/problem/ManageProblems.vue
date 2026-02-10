@@ -26,14 +26,6 @@
         row-key="id"
         :default-sort="{ prop: 'id', order: 'ascending' }"
       >
-        <el-table-column label="状态" width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.role === 'admin' ? 'danger' : 'success'" size="small">
-              {{ row.role === 'admin' ? '管理' : '公开' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
         <el-table-column label="题型" width="100">
           <template #default="{ row }">
             <el-tag 

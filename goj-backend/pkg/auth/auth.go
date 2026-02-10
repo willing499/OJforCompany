@@ -59,8 +59,9 @@ type User struct {
 // PUT /api/user/profile
 // 请求:
 type UpdateProfileRequest struct {
-	Email string `json:"email" binding:"omitempty,email"`
-	Bio   string `json:"bio"`
+	RealName string `json:"realName"`
+	School   string `json:"school"`
+	Bio      string `json:"bio"`
 }
 
 // 修改密码请求
@@ -471,9 +472,11 @@ func UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	// 只更新 bio 字段
+	// 更新用户信息字段（不包括邮箱）
 	if err := config.DB.Model(&user).Updates(models.User{
-		Bio: req.Bio,
+		RealName: req.RealName,
+		School:   req.School,
+		Bio:      req.Bio,
 	}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,

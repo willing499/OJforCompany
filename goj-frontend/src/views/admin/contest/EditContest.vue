@@ -86,15 +86,75 @@
               </el-button>
             </div>
             <div class="problems-container">
-              <el-tag
-                v-for="problem in formData.problems"
-                :key="problem"
-                closable
-                @close="handleRemoveProblem(problem)"
-                class="problem-item"
+              <el-table 
+                :data="problemsTableData" 
+                style="width: 100%" 
+                max-height="400"
+                @selection-change="handleSelectionChange"
               >
-                {{ problem }}
-              </el-tag>
+                <el-table-column type="selection" width="55" />
+                <el-table-column prop="index" label="序号" width="80" />
+                <el-table-column prop="id" label="题目ID" width="120" />
+                <el-table-column label="题目标题" min-width="200">
+                  <template #default="{ row }">
+                    <span v-if="problemDetailsMap[row.id]">{{ problemDetailsMap[row.id].title }}</span>
+                    <span v-else style="color: #909399">加载中...</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="题目类型" width="110">
+                  <template #default="{ row }">
+                    <el-tag
+                      v-if="problemDetailsMap[row.id]"
+                      :type="problemDetailsMap[row.id].questionType === 'CHOICE' ? 'warning' : problemDetailsMap[row.id].questionType === 'BLANK' ? 'success' : 'info'"
+                      size="small"
+                    >
+                      {{ problemDetailsMap[row.id].questionType === 'CHOICE' ? '选择题' : problemDetailsMap[row.id].questionType === 'BLANK' ? '填空题' : '编程题' }}
+                    </el-tag>
+                    <span v-else style="color: #909399">-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="分数" width="150">
+                  <template #default="{ row }">
+                    <el-input-number
+                      v-model="formData.problemScores[row.id]"
+                      :min="1"
+                      :max="100"
+                      :step="1"
+                      size="small"
+                    />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ row }">
+                    <el-button
+                      type="danger"
+                      size="small"
+                      @click="handleRemoveProblem(row.id)"
+                      link
+                    >
+                      删除
+                    </el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <div v-if="formData.problems.length > 0" class="batch-score-controls">
+                <span>批量设置分数：</span>
+                <el-input-number
+                  v-model="batchScore"
+                  :min="1"
+                  :max="100"
+                  :step="1"
+                  size="small"
+                  style="width: 120px; margin: 0 10px"
+                />
+                <el-button 
+                  size="small" 
+                  @click="applyBatchScore"
+                  :disabled="selectedProblems.length === 0"
+                >
+                  应用到选中 ({{ selectedProblems.length }})
+                </el-button>
+              </div>
             </div>
           </div>
         </div>
@@ -154,7 +214,7 @@
             <el-option label="填空题" value="BLANK" />
           </el-select>
           <div class="selected-count">
-            已选择 {{ selectedProblems.length }} 题
+            已选择 {{ selectedProblemsInDialog.length }} 题
           </div>
         </div>
 
@@ -162,9 +222,10 @@
           :data="availableProblemsList"
           v-loading="problemsLoading"
           height="400"
-          @selection-change="handleSelectionChange"
+          row-key="id"
+          @selection-change="handleDialogSelectionChange"
         >
-          <el-table-column type="selection" width="55" />
+          <el-table-column type="selection" width="55" reserve-selection />
           <el-table-column prop="id" label="题目ID" width="100" />
           <el-table-column prop="title" label="题目标题" min-width="200" />
           <el-table-column label="题型" width="100">
@@ -200,7 +261,7 @@
       <template #footer>
         <el-button @click="problemSelectorVisible = false">取消</el-button>
         <el-button type="primary" @click="confirmAddProblems">
-          确认添加 ({{ selectedProblems.length }})
+          确认添加 ({{ selectedProblemsInDialog.length }})
         </el-button>
       </template>
     </el-dialog>
@@ -232,6 +293,7 @@ const formData = ref({
   role: 'public',
   duration: 0,
   problems: [] as string[],
+  problemScores: {} as Record<string, number>, // 题目分数映射
 })
 
 // Markdown预览
@@ -249,6 +311,76 @@ const startDate = ref('')
 const startTime = ref('')
 const endDate = ref('')
 const endTime = ref('')
+
+// 批量分数设置
+const batchScore = ref(10)
+
+// 题目表格数据
+const problemsTableData = computed(() => {
+  return formData.value.problems.map((id, index) => ({
+    id,
+    index: index + 1, // 1-based序号
+    score: formData.value.problemScores[id] || 10, // 确保有值
+    title: problemDetailsMap.value[id]?.title || '加载中...',
+    questionType: problemDetailsMap.value[id]?.questionType || '',
+  }))
+})
+
+// 选中的题目（用于批量操作）
+const selectedProblems = ref<any[]>([])
+
+// 处理表格选择变化
+const handleSelectionChange = (selection: any[]) => {
+  selectedProblems.value = selection
+}
+
+// 处理分数变化
+const handleScoreChange = (problemId: string) => {
+  if (!formData.value.problemScores[problemId]) {
+    formData.value.problemScores[problemId] = 10 // 默认10分
+  }
+}
+
+// 批量应用分数到选中题目
+const applyBatchScore = () => {
+  if (selectedProblems.value.length === 0) {
+    ElMessage.warning('请先选择要设置分数的题目')
+    return
+  }
+  selectedProblems.value.forEach(problem => {
+    formData.value.problemScores[problem.id] = batchScore.value
+  })
+  ElMessage.success(`已将 ${selectedProblems.value.length} 个题目分数设置为 ${batchScore.value} 分`)
+}
+
+// 批量加载题目详情
+const fetchProblemDetails = async (problemIds: string[]) => {
+  if (problemIds.length === 0) return
+
+  try {
+    // 过滤掉已加载的题目
+    const idsToLoad = problemIds.filter(id => !problemDetailsMap.value[id])
+    if (idsToLoad.length === 0) return
+
+    // 批量请求题目详情
+    const promises = idsToLoad.map(id =>
+      fetch(`/api/problems/${id}`, {
+        headers: {
+          Authorization: `Bearer ${userStore.token}`,
+        },
+      }).then(res => res.json())
+    )
+
+    const results = await Promise.all(promises)
+    results.forEach((data, index) => {
+      if (data.code === 200 && data.data) {
+        problemDetailsMap.value[idsToLoad[index]] = data.data
+      }
+    })
+  } catch (error) {
+    console.error('加载题目详情失败:', error)
+  }
+}
 
 // 计算完整的开始和结束时间
 const computeDateTime = () => {
@@ -294,6 +426,24 @@ const fetchContest = async () => {
       formData.value = {
         ...contest,
         problems: contest.problems.split(','),
+        problemScores: contest.problemScores || {}, // 加载分数映射
+      }
+
+      // 确保所有题目都有分数值（初始化缺失的分数）
+      formData.value.problems.forEach(problemId => {
+        if (!formData.value.problemScores[problemId]) {
+          formData.value.problemScores[problemId] = 10 // 默认10分
+        }
+      })
+
+      // 如果后端返回了题目详情，直接使用
+      if (contest.problemDetails && Array.isArray(contest.problemDetails)) {
+        contest.problemDetails.forEach((problem: any) => {
+          problemDetailsMap.value[problem.id] = problem
+        })
+      } else {
+        // 兼容旧版本：加载题目详情
+        await fetchProblemDetails(formData.value.problems)
       }
 
       // 解析开始和结束时间
@@ -363,11 +513,14 @@ const save = async () => {
 
 const newProblem = ref('')
 
+// 题目详情映射
+const problemDetailsMap = ref<Record<string, any>>({})
+
 // 题目选择器状态
 const problemSelectorVisible = ref(false)
 const problemsLoading = ref(false)
 const availableProblemsList = ref<any[]>([])
-const selectedProblems = ref<any[]>([])
+const selectedProblemsInDialog = ref<any[]>([]) // 对话框中选择的题目
 const problemSearch = ref('')
 const questionTypeFilter = ref('')
 const problemCurrentPage = ref(1)
@@ -375,9 +528,11 @@ const problemPageSize = ref(20)
 const problemTotal = ref(0)
 
 // 处理添加题目
-const handleAddProblem = () => {
+const handleAddProblem = async () => {
   const input = newProblem.value.trim()
   if (!input) return
+
+  const newProblemIds: string[] = []
 
   // 处理范围输入 (如 "10001-10005")
   if (input.includes('-')) {
@@ -387,29 +542,49 @@ const handleAddProblem = () => {
         const problemId = i.toString().padStart(5, '0')
         if (!formData.value.problems.includes(problemId)) {
           formData.value.problems.push(problemId)
+          newProblemIds.push(problemId)
+          // 设置默认分数
+          if (!formData.value.problemScores[problemId]) {
+            formData.value.problemScores[problemId] = 10
+          }
         }
       }
     } else {
       ElMessage.error('无效的题目范围')
+      return
     }
   } else {
     // 处理单个题目ID
     const problemId = input.padStart(5, '0')
     if (!formData.value.problems.includes(problemId)) {
       formData.value.problems.push(problemId)
+      newProblemIds.push(problemId)
+      // 设置默认分数
+      if (!formData.value.problemScores[problemId]) {
+        formData.value.problemScores[problemId] = 10
+      }
     }
   }
+  
+  // 加载新添加题目的详情
+  if (newProblemIds.length > 0) {
+    await fetchProblemDetails(newProblemIds)
+  }
+  
   newProblem.value = '' // 清空输入
 }
 
 // 删除题目
 const handleRemoveProblem = (problem: string) => {
   formData.value.problems = formData.value.problems.filter((p) => p !== problem)
+  // 同时删除分数配置
+  delete formData.value.problemScores[problem]
 }
 
 // 清空所有题目
 const clearProblems = () => {
   formData.value.problems = []
+  formData.value.problemScores = {}
 }
 
 // 显示题目选择器
@@ -471,21 +646,37 @@ const filterProblems = () => {
   fetchAvailableProblems()
 }
 
-// 处理选择变化
-const handleSelectionChange = (selection: any[]) => {
-  selectedProblems.value = selection
+// 处理对话框中的选择变化
+const handleDialogSelectionChange = (selection: any[]) => {
+  selectedProblemsInDialog.value = selection
 }
 
 // 确认添加题目
-const confirmAddProblems = () => {
-  selectedProblems.value.forEach((problem) => {
+const confirmAddProblems = async () => {
+  const newProblemIds: string[] = []
+  selectedProblemsInDialog.value.forEach((problem) => {
     if (!formData.value.problems.includes(problem.id)) {
       formData.value.problems.push(problem.id)
+      newProblemIds.push(problem.id)
+      // 设置默认分数
+      if (!formData.value.problemScores[problem.id]) {
+        formData.value.problemScores[problem.id] = 10
+      }
+      // 缓存题目详情
+      if (!problemDetailsMap.value[problem.id]) {
+        problemDetailsMap.value[problem.id] = problem
+      }
     }
   })
-  ElMessage.success(`成功添加 ${selectedProblems.value.length} 个题目`)
+  
+  // 加载新添加题目的完整详情
+  if (newProblemIds.length > 0) {
+    await fetchProblemDetails(newProblemIds)
+  }
+  
+  ElMessage.success(`成功添加 ${selectedProblemsInDialog.value.length} 个题目`)
   problemSelectorVisible.value = false
-  selectedProblems.value = []
+  selectedProblemsInDialog.value = []
 }
 
 onMounted(() => {
@@ -581,8 +772,15 @@ onMounted(() => {
 
 .problems-container {
   margin-top: 8px;
+}
+
+.batch-score-controls {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px;
+  background: var(--slate-50);
+  border-radius: 8px;
+  margin-top: 12px;
   gap: 8px;
 }
 

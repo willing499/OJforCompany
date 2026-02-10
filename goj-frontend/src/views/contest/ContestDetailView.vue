@@ -19,7 +19,7 @@
           <div class="contest-info">
             <div class="time-section">
               <div class="time-item">
-                <span class="time-label">比赛ID：</span>
+                <span class="time-label">ID：</span>
                 <span class="time-value" style="font-weight: bold; color: var(--c600);">{{ contestId }}</span>
               </div>
               <div class="time-item">

@@ -1,13 +1,13 @@
 <template>
   <div class="contests">
     <div class="contests-header">
-      <h1>比赛</h1>
+      <h1>考试列表</h1>
       <div class="filter-section">
         <div class="search-box">
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索比赛..."
+            placeholder="搜索考试..."
             @keyup.enter="handleSearch"
           />
         </div>
@@ -173,7 +173,7 @@ const handlePageSizeChange = () => {
   fetchContests()
 }
 
-// 获取比赛列表
+// 获取考试列表
 const fetchContests = async () => {
   const token = userStore.token
   if (!token) {
@@ -198,7 +198,7 @@ onMounted(() => {
   fetchContests()
 })
 
-// 比赛状态相关函数
+// 考试状态相关函数
 const getStatusClass = (contest: Contest) => {
   switch (contest.status) {
     case 'running':
@@ -226,7 +226,7 @@ const isContestEnded = (contest: Contest) => contest.status === 'ended'
 const getButtonText = (contest: Contest) => {
   switch (contest.status) {
     case 'running':
-      return '进入比赛'
+      return '进入考试'
     case 'not_started':
       return '即将开始'
     default:
@@ -272,21 +272,25 @@ const openContest = (contest: Contest) => {
   flex-direction: column;
   align-items: center;
   gap: 1rem;
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .pagination-info {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--text-dark);
 }
 
 .page-size-select {
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  color: var(--text-dark);
   cursor: pointer;
 }
 
@@ -303,8 +307,8 @@ const openContest = (contest: Contest) => {
 .page-btn {
   padding: 0.5rem 1rem;
   border: none;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  background: var(--slate-100);
+  color: var(--text-dark);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
@@ -589,10 +593,14 @@ const openContest = (contest: Contest) => {
   width: 300px;
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--text-dark);
   transition: all 0.3s ease;
+}
+
+.search-box input::placeholder {
+  color: var(--text-gray);
 }
 
 .search-box input:focus {

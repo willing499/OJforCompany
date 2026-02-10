@@ -1311,7 +1311,7 @@ func GetContestProblems(c *gin.Context) {
 		return
 	}
 
-	// 权限检查 (Company Mode)
+	// 权限检查 (Company Mode) - 管理员跳过授权检查
 	role := c.GetString("role")
 	if contest.Role != "public" && role != "admin" {
 		if userID == 0 {

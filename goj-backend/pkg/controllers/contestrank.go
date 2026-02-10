@@ -407,6 +407,7 @@ func GetContest(c *gin.Context) {
 	var userEndTime *time.Time
 	var userStatus string // "allowed", "running", "submitted"
 
+	// 管理员跳过授权检查
 	if role != "admin" && contest.Role != "public" {
 		if userID == 0 {
 			c.JSON(http.StatusForbidden, gin.H{
@@ -440,19 +441,46 @@ func GetContest(c *gin.Context) {
 		}
 	}
 
+	// 加载题目详情
+	var problemDetails []gin.H
+	if contest.Problems != "" {
+		problemIDs := strings.Split(contest.Problems, ",")
+		var problems []models.Problem
+		if err := config.DB.Where("id IN ?", problemIDs).Find(&problems).Error; err == nil {
+			// 创建ID到题目的映射
+			problemMap := make(map[string]models.Problem)
+			for _, p := range problems {
+				problemMap[p.ID] = p
+			}
+			// 按照原始顺序返回题目详情
+			for _, id := range problemIDs {
+				if p, ok := problemMap[id]; ok {
+					problemDetails = append(problemDetails, gin.H{
+						"id":           p.ID,
+						"title":        p.Title,
+						"questionType": p.QuestionType,
+						"difficulty":   p.Difficulty,
+					})
+				}
+			}
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,
 		"message": "获取成功",
 		"data": gin.H{
-			"id":          contest.ID,
-			"title":       contest.Title,
-			"description": contest.Description,
-			"startTime":   contest.StartTime,
-			"endTime":     contest.EndTime,
-			"status":      contest.Status,
-			"problems":    contest.Problems,
-			"role":        contest.Role,
-			"duration":    contest.Duration,
+			"id":             contest.ID,
+			"title":          contest.Title,
+			"description":    contest.Description,
+			"startTime":      contest.StartTime,
+			"endTime":        contest.EndTime,
+			"status":         contest.Status,
+			"problems":       contest.Problems,
+			"problemScores":  contest.ProblemScores, // 返回题目分数映射
+			"problemDetails": problemDetails,        // 返回题目详情列表
+			"role":           contest.Role,
+			"duration":       contest.Duration,
 			// 用户特定信息
 			"userStartTime": userStartTime,
 			"userEndTime":   userEndTime,

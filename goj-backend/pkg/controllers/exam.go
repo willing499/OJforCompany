@@ -213,6 +213,18 @@ func SubmitExamAnswer(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "考试已结束"})
 			return
 		}
+
+		// 检查是否已交卷（管理员除外）
+		userRole := c.GetString("role")
+		if contest.Role != "public" && userRole != "admin" {
+			var cu models.ContestUser
+			if err := config.DB.Where("contest_id = ? AND user_id = ?", contest.ID, userID).First(&cu).Error; err == nil {
+				if cu.Status == "submitted" {
+					c.JSON(http.StatusForbidden, gin.H{"error": "已交卷，无法提交答案"})
+					return
+				}
+			}
+		}
 	}
 
 	// 检查是否已经提交过

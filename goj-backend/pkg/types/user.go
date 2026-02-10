@@ -6,6 +6,8 @@ type User struct {
 	ID               uint      `json:"id"`
 	Username         string    `json:"username"`
 	Email            string    `json:"email"`
+	RealName         string    `json:"realName,omitempty"`
+	School           string    `json:"school,omitempty"`
 	Avatar           string    `json:"avatar,omitempty"`
 	Bio              string    `json:"bio,omitempty"`
 	Role             string    `json:"role"`

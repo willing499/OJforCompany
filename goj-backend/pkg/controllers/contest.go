@@ -86,7 +86,7 @@ type AddContestRequest struct {
 	StartTime     string                  `json:"startTime" binding:"required"`
 	EndTime       string                  `json:"endTime" binding:"required"`
 	Role          string                  `json:"role" binding:"required"`
-	Problems      []string                `json:"problems" binding:"required"`
+	Problems      []string                `json:"problems"`      // 题目列表（可选）
 	ProblemScores models.ProblemScoresMap `json:"problemScores"` // 题目分数映射
 	Duration      int                     `json:"duration"`      // 新增时长参数
 }
@@ -265,27 +265,32 @@ func CreateContest(c *gin.Context) {
 	endTime = endTime.UTC()
 
 	// 排序题目列表（按难度+ID）
-	sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
-	if err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "排序题目失败: " + err.Error(),
-			"data":    nil,
-		})
-		return
+	var problemsStr string
+	if len(req.Problems) > 0 {
+		sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
+		if err != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "排序题目失败: " + err.Error(),
+				"data":    nil,
+			})
+			return
+		}
+		problemsStr = strings.Join(sortedProblems, ",")
 	}
 
 	// 创建比赛记录
 	contest := models.Contest{
-		ID:          contestID,
-		Title:       req.Title,
-		Description: req.Description,
-		StartTime:   startTime,
-		EndTime:     endTime,
-		Role:        req.Role,
-		Problems:    strings.Join(sortedProblems, ","),
-		Duration:    req.Duration, // Set duration
+		ID:            contestID,
+		Title:         req.Title,
+		Description:   req.Description,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		Role:          req.Role,
+		Problems:      problemsStr,
+		ProblemScores: req.ProblemScores,
+		Duration:      req.Duration, // Set duration
 	}
 
 	if err := tx.Create(&contest).Error; err != nil {
@@ -358,14 +363,18 @@ func UpdateContest(c *gin.Context) {
 	endTime = endTime.UTC()
 
 	// 排序题目列表（按难度+ID）
-	sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "排序题目失败: " + err.Error(),
-			"data":    nil,
-		})
-		return
+	var problemsStr string
+	if len(req.Problems) > 0 {
+		sortedProblems, err := sortProblemsByDifficultyAndID(req.Problems)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "排序题目失败: " + err.Error(),
+				"data":    nil,
+			})
+			return
+		}
+		problemsStr = strings.Join(sortedProblems, ",")
 	}
 
 	// 更新比赛
@@ -375,7 +384,7 @@ func UpdateContest(c *gin.Context) {
 		StartTime:     startTime,
 		EndTime:       endTime,
 		Role:          req.Role,
-		Problems:      strings.Join(sortedProblems, ","),
+		Problems:      problemsStr,
 		ProblemScores: req.ProblemScores, // 保存题目分数映射
 		Duration:      req.Duration,      // Update duration
 	}

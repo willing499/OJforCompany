@@ -68,18 +68,9 @@
         <div class="form-row full-width">
           <div class="problems-input">
             <div class="input-row">
-              <el-input
-                v-model="newProblem"
-                placeholder="输入题目ID (支持单个ID如10001或范围如10001-10005)"
-                @keyup.enter="handleAddProblem"
-              >
-                <template #append>
-                  <el-button @click="handleAddProblem">添加</el-button>
-                </template>
-              </el-input>
               <el-button type="success" @click="showProblemSelector">
                 <el-icon><Plus /></el-icon>
-                图形化选择题目
+                选择题目
               </el-button>
               <el-button type="danger" @click="clearProblems" :disabled="!formData.problems.length">
                 清空全部
@@ -425,7 +416,7 @@ const fetchContest = async () => {
       const contest = data.data
       formData.value = {
         ...contest,
-        problems: contest.problems.split(','),
+        problems: contest.problems ? contest.problems.split(',').filter(id => id.trim()) : [],
         problemScores: contest.problemScores || {}, // 加载分数映射
       }
 
@@ -511,8 +502,6 @@ const save = async () => {
   }
 }
 
-const newProblem = ref('')
-
 // 题目详情映射
 const problemDetailsMap = ref<Record<string, any>>({})
 
@@ -526,53 +515,6 @@ const questionTypeFilter = ref('')
 const problemCurrentPage = ref(1)
 const problemPageSize = ref(20)
 const problemTotal = ref(0)
-
-// 处理添加题目
-const handleAddProblem = async () => {
-  const input = newProblem.value.trim()
-  if (!input) return
-
-  const newProblemIds: string[] = []
-
-  // 处理范围输入 (如 "10001-10005")
-  if (input.includes('-')) {
-    const [start, end] = input.split('-').map((num) => parseInt(num))
-    if (!isNaN(start) && !isNaN(end) && start <= end) {
-      for (let i = start; i <= end; i++) {
-        const problemId = i.toString().padStart(5, '0')
-        if (!formData.value.problems.includes(problemId)) {
-          formData.value.problems.push(problemId)
-          newProblemIds.push(problemId)
-          // 设置默认分数
-          if (!formData.value.problemScores[problemId]) {
-            formData.value.problemScores[problemId] = 10
-          }
-        }
-      }
-    } else {
-      ElMessage.error('无效的题目范围')
-      return
-    }
-  } else {
-    // 处理单个题目ID
-    const problemId = input.padStart(5, '0')
-    if (!formData.value.problems.includes(problemId)) {
-      formData.value.problems.push(problemId)
-      newProblemIds.push(problemId)
-      // 设置默认分数
-      if (!formData.value.problemScores[problemId]) {
-        formData.value.problemScores[problemId] = 10
-      }
-    }
-  }
-  
-  // 加载新添加题目的详情
-  if (newProblemIds.length > 0) {
-    await fetchProblemDetails(newProblemIds)
-  }
-  
-  newProblem.value = '' // 清空输入
-}
 
 // 删除题目
 const handleRemoveProblem = (problem: string) => {

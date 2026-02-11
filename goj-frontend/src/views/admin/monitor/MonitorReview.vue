@@ -8,7 +8,10 @@
       </template>
 
       <!-- 用户列表汇总 -->
-      <el-table :data="userSummaries" border style="width: 100%">
+      <el-table :data="userSummaries" border style="width: 100%" v-loading="loading">
+        <template #empty>
+          <el-empty description="暂无监控数据" />
+        </template>
         <el-table-column prop="userId" label="用户ID" width="100" />
         <el-table-column prop="username" label="用户名" width="150" />
         <el-table-column prop="sessionCount" label="会话次数" width="100" sortable />
@@ -99,7 +102,7 @@
                 <p><strong>会话ID:</strong> {{ event.sessionId }}</p>
                 <p v-if="event.metadata">
                   <strong>详情:</strong>
-                  <pre>{{ JSON.stringify(JSON.parse(event.metadata), null, 2) }}</pre>
+                  <pre>{{ formatMetadata(event.metadata) }}</pre>
                 </p>
               </el-card>
             </el-timeline-item>
@@ -167,17 +170,20 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { monitorApi } from '@/api/monitor'
+import type { UserMonitorSummary, UserMonitorDetail } from '@/api/monitor'
 
 const route = useRoute()
 const examId = ref(route.params.examId as string)
 
 // 用户汇总数据
-const userSummaries = ref<any[]>([])
+const userSummaries = ref<UserMonitorSummary[]>([])
+const loading = ref(false)
 
 // 用户详情
 const detailDialogVisible = ref(false)
 const activeTab = ref('sessions')
-const userDetail = ref({
+const userDetail = ref<UserMonitorDetail>({
   sessions: [],
   events: [],
   records: [],
@@ -190,37 +196,34 @@ const userDetail = ref({
 // 获取监控汇总
 const fetchSummary = async () => {
   try {
-    const token = localStorage.getItem('token')
-    const response = await fetch(`/api/monitor/summary/${examId.value}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-    const result = await response.json()
-    if (result.code === 200) {
-      userSummaries.value = result.data
+    loading.value = true
+    const response = await monitorApi.getExamSummary(examId.value)
+    if (response.code === 200) {
+      userSummaries.value = response.data || []
+    } else {
+      ElMessage.warning(response.message || '获取监控汇总失败')
     }
-  } catch (err) {
-    ElMessage.error('获取监控汇总失败')
+  } catch (err: any) {
+    console.error('[MonitorReview] Fetch error:', err)
+    ElMessage.error('获取监控汇总失败: ' + (err.message || err))
+  } finally {
+    loading.value = false
   }
 }
 
 // 查看用户详情
 const viewUserDetail = async (userId: number) => {
   try {
-    const token = localStorage.getItem('token')
-    const response = await fetch(`/api/monitor/review/${examId.value}/${userId}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-    const result = await response.json()
-    if (result.code === 200) {
-      userDetail.value = result.data
+    const response = await monitorApi.getUserDetail(examId.value, userId)
+    if (response.code === 200) {
+      userDetail.value = response.data
       detailDialogVisible.value = true
+    } else {
+      ElMessage.warning(response.message || '获取用户详情失败')
     }
-  } catch (err) {
-    ElMessage.error('获取用户详情失败')
+  } catch (err: any) {
+    console.error('[MonitorReview] Fetch detail error:', err)
+    ElMessage.error('获取用户详情失败: ' + (err.message || err))
   }
 }
 
@@ -265,6 +268,29 @@ const getEventType = (type: string) => {
   if (type.includes('interrupt') || type.includes('switch') || type.includes('blur')) return 'warning'
   if (type.includes('revoked')) return 'danger'
   return 'info'
+}
+
+// 格式化元数据
+const formatMetadata = (metadata: any) => {
+  if (!metadata) return '无'
+  
+  try {
+    // 如果已经是对象，直接格式化
+    if (typeof metadata === 'object') {
+      return JSON.stringify(metadata, null, 2)
+    }
+    
+    // 如果是字符串，尝试解析
+    if (typeof metadata === 'string') {
+      const parsed = JSON.parse(metadata)
+      return JSON.stringify(parsed, null, 2)
+    }
+    
+    return String(metadata)
+  } catch (err) {
+    // 如果解析失败，返回原始字符串
+    return String(metadata)
+  }
 }
 
 onMounted(() => {

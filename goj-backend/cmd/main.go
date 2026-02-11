@@ -1,14 +1,15 @@
 package main
 
 import (
+	"io"
+	"log"
+	"os"
+
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/judge/handler"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/rank"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/routes"
-	"io"
-	"log"
-	"os"
 
 	"github.com/gin-gonic/gin"
 )
@@ -33,10 +34,7 @@ func main() {
 		log.Fatalf("Failed to initialize judge system: %v", err)
 	}
 
-	// 初始化排行榜更新任务
-	rank.InitRankUpdateTask()
-
-	// 初始化数据库
+	// 初始化数据库（必须在rank.InitRankUpdateTask之前）
 	if err := config.InitDB(); err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
@@ -46,19 +44,26 @@ func main() {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
 
+	// 初始化排行榜更新任务（需要数据库连接）
+	rank.InitRankUpdateTask()
+
+	log.Println("Creating Gin instance...")
 	// 创建 Gin 实例
 	r := gin.Default()
 
+	log.Println("Setting up routes...")
 	// 设置路由
 	routes.SetupRoutes(r)
 	routes.SetupAdminRoutes(r)
 
+	log.Println("Starting server...")
 	// 启动服务器
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "3000"
 	}
 
+	log.Printf("Server listening on port %s", port)
 	if err := r.Run(":" + port); err != nil {
 		log.Fatal("Failed to start server:", err)
 	}

@@ -61,6 +61,7 @@ func SetupRoutes(r *gin.Engine) {
 	public := api.Group("")
 	{
 		public.POST("/auth/login", auth.Login)
+		public.GET("/website/settings", controllers.GetWebsiteSettings) // 公开的网站设置
 		// [Disabled] 禁用公开注册
 		// public.POST("/auth/register", auth.Register)
 		// [Disabled] 禁用排名功能
@@ -125,12 +126,12 @@ func SetupRoutes(r *gin.Engine) {
 		// protected.GET("/contests/:id/rank/export", controllers.ExportContestRank)
 
 		// 监控相关路由
-		protected.GET("/monitor/status/:examId", controllers.GetMonitorStatus)             // 获取监控状态
-		protected.POST("/monitor/upload-chunk", controllers.UploadMonitorChunk)            // 上传视频分片
-		protected.POST("/monitor/log-event", controllers.LogMonitorEvent)                  // 记录监控事件（含违规、中断等）
-		protected.POST("/monitor/finish", controllers.FinishMonitorRecording)              // 结束录制
-		protected.GET("/monitor/review/:examId/:userId", controllers.GetUserMonitorReview) // 获取用户监控审核数据（管理员）
-		protected.GET("/monitor/summary/:examId", controllers.GetExamMonitorSummary)       // 获取考试监控汇总（管理员）
+		protected.GET("/monitor/status/:examId", controllers.GetMonitorStatus)                                         // 获取监控状态
+		protected.POST("/monitor/upload-chunk", controllers.UploadMonitorChunk)                                        // 上传视频分片
+		protected.POST("/monitor/log-event", controllers.LogMonitorEvent)                                              // 记录监控事件（含违规、中断等）
+		protected.POST("/monitor/finish", controllers.FinishMonitorRecording)                                          // 结束录制
+		protected.GET("/monitor/review/:examId/:userId", middleware.AdminRequired(), controllers.GetUserMonitorReview) // [Admin Only] 获取用户监控审核数据
+		protected.GET("/monitor/summary/:examId", middleware.AdminRequired(), controllers.GetExamMonitorSummary)       // [Admin Only] 获取考试监控汇总
 
 		// [Disabled] 禁用 WebSocket 路由
 		// protected.GET("/ws", func(c *gin.Context) {

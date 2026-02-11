@@ -81,18 +81,21 @@ func CreateExamQuestion(c *gin.Context) {
 	// 生成题目ID
 	problemID, err := generateProblemID()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成题目ID失败"})
+		log.Printf("Error generating problem ID: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("生成题目ID失败: %v", err)})
 		return
 	}
 
 	// 创建Problem记录
 	problem := models.Problem{
-		ID:    problemID,
-		Title: req.Title,
+		ID:           problemID,
+		Title:        req.Title,
+		QuestionType: req.QuestionType, // 设置题目类型（CHOICE 或 BLANK）
 	}
 
 	if err := config.DB.Create(&problem).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建题目失败"})
+		log.Printf("Error creating problem: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("创建题目失败: %v", err)})
 		return
 	}
 
@@ -130,7 +133,8 @@ func CreateExamQuestion(c *gin.Context) {
 	}
 
 	if err := config.DB.Create(&examQuestion).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "创建考试题目失败"})
+		log.Printf("Error creating exam question: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("创建考试题目失败: %v", err)})
 		return
 	}
 
@@ -395,20 +399,23 @@ func GetExamAnswers(c *gin.Context) {
 
 // generateProblemID 生成题目ID（可复用现有逻辑）
 func generateProblemID() (string, error) {
-	var lastProblem models.Problem
-	var problemID string
+	var maxID string
+	var newIDNum int
 
-	result := config.DB.Order("id DESC").First(&lastProblem)
-	if result.Error != nil {
-		problemID = "10001"
+	// 查询最大题目ID（与 AddProblem 保持一致）
+	if err := config.DB.Raw("SELECT MAX(id) FROM problems").Scan(&maxID).Error; err != nil || maxID == "" {
+		// 如果没有题目，从10001开始
+		newIDNum = 10001
 	} else {
-		var currentID int
-		_, err := fmt.Sscanf(lastProblem.ID, "%d", &currentID)
-		if err != nil {
-			return "", err
+		// 将字符串ID转为数字，加1
+		var parseErr error
+		newIDNum, parseErr = strconv.Atoi(maxID)
+		if parseErr != nil {
+			return "", fmt.Errorf("解析题目ID失败: %v", parseErr)
 		}
-		problemID = fmt.Sprintf("%05d", currentID+1)
+		newIDNum++
 	}
 
+	problemID := fmt.Sprintf("%05d", newIDNum)
 	return problemID, nil
 }

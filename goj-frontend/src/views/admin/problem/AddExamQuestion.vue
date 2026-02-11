@@ -327,7 +327,7 @@ const save = async () => {
     
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.message || '添加失败')
+      throw new Error(error.error || error.message || '添加失败')
     }
     
     ElMessage.success('添加成功')

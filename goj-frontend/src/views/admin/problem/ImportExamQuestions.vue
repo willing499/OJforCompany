@@ -171,7 +171,7 @@ const importQuestions = async () => {
 
         if (!response.ok) {
           const error = await response.json()
-          throw new Error(error.message || '导入失败')
+          throw new Error(error.error || error.message || '导入失败')
         }
 
         importResult.value.push({

@@ -238,41 +238,31 @@ func AddProblem(c *gin.Context) {
 		return
 	}
 
-	// 获取新的题目ID
-	var seq struct {
-		ID uint
+	// 获取新的题目ID（从现有题目中找最大ID，然后加1）
+	var maxID string
+	var newIDNum int
+
+	// 查询最大题目ID
+	if err := tx.Raw("SELECT MAX(id) FROM problems").Scan(&maxID).Error; err != nil || maxID == "" {
+		// 如果没有题目，从10001开始
+		newIDNum = 10001
+	} else {
+		// 将字符串ID转为数字，加1
+		var parseErr error
+		newIDNum, parseErr = strconv.Atoi(maxID)
+		if parseErr != nil {
+			tx.Rollback()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "解析题目ID失败",
+				"data":    nil,
+			})
+			return
+		}
+		newIDNum++
 	}
 
-	// 创建序列表（如果不存在）
-	tx.Exec(`
-		CREATE TABLE IF NOT EXISTS problem_seq (
-			id INT NOT NULL AUTO_INCREMENT PRIMARY KEY
-		) AUTO_INCREMENT = 10001
-	`)
-
-	// 插入新记录获取ID
-	if err := tx.Exec("INSERT INTO problem_seq VALUES (NULL)").Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "生成题目ID失败",
-			"data":    nil,
-		})
-		return
-	}
-
-	// 获取生的ID
-	if err := tx.Raw("SELECT LAST_INSERT_ID() as id").Scan(&seq).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    500,
-			"message": "获取题目ID失败",
-			"data":    nil,
-		})
-		return
-	}
-
-	problemID := fmt.Sprintf("%05d", seq.ID)
+	problemID := fmt.Sprintf("%05d", newIDNum)
 
 	// 创建题目记录
 	problem := models.Problem{
@@ -290,9 +280,10 @@ func AddProblem(c *gin.Context) {
 
 	if err := tx.Create(&problem).Error; err != nil {
 		tx.Rollback()
+		log.Printf("Error creating problem: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
-			"message": "保存题目失败",
+			"message": fmt.Sprintf("保存题目失败: %v", err),
 			"data":    nil,
 		})
 		return

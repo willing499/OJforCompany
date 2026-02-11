@@ -20,11 +20,12 @@ type Contest struct {
 	Role             string           `json:"role" gorm:"type:varchar(20);default:public"` // public, private
 	Status           string           `json:"status" gorm:"type:varchar(20)"`              // not_started, running, ended
 	ParticipantCount int64            `json:"participantCount" gorm:"default:0"`
-	Problems         string           `json:"problems" gorm:"type:text"`      // 题目ID列表，用逗号分隔
-	ProblemScores    ProblemScoresMap `json:"problemScores" gorm:"type:json"` // 题目分数映射
-	TotalScore       int              `json:"totalScore" gorm:"default:0"`    // 比赛总分
-	PenaltyTime      int              `json:"penaltyTime" gorm:"default:20"`  // 罚时（分钟）
-	Duration         int              `json:"duration" gorm:"default:0"`      // 考试时长限制（分钟），0代表不限制（以起止时间为准）
+	Problems         string           `json:"problems" gorm:"type:text"`          // 题目ID列表，用逗号分隔
+	ProblemScores    ProblemScoresMap `json:"problemScores" gorm:"type:json"`     // 题目分数映射
+	TotalScore       int              `json:"totalScore" gorm:"default:0"`        // 比赛总分
+	PenaltyTime      int              `json:"penaltyTime" gorm:"default:20"`      // 罚时（分钟）
+	Duration         int              `json:"duration" gorm:"default:0"`          // 考试时长限制（分钟），0代表不限制（以起止时间为准）
+	EnableMonitor    bool             `json:"enableMonitor" gorm:"default:false"` // 是否开启监控
 }
 
 func (Contest) TableName() string {

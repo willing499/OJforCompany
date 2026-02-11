@@ -26,7 +26,8 @@ func AutoMigrate() error {
 		&models.ContestUser{},
 		&models.ExamQuestion{},
 		&models.UserExamAnswer{},
-		&models.ProblemSample{}, // 题目样例配置表
+		&models.ProblemSample{},     // 题目样例配置表
+		&models.ExamMonitorRecord{}, // 考试监控记录表
 	); err != nil {
 		log.Printf("Failed to migrate database: %v", err)
 		return err
@@ -119,6 +120,14 @@ func AutoMigrate() error {
 		) ENGINE=InnoDB;
 	`).Error; err != nil {
 		return fmt.Errorf("failed to create discussion_seq table: %v", err)
+	}
+
+	// 添加 enable_monitor 列到 contests 表
+	if !DB.Migrator().HasColumn(&models.Contest{}, "enable_monitor") {
+		if err := DB.Migrator().AddColumn(&models.Contest{}, "enable_monitor"); err != nil {
+			return fmt.Errorf("failed to add enable_monitor column: %v", err)
+		}
+		log.Println("Added enable_monitor column to contests table")
 	}
 
 	log.Println("Database migration completed successfully")

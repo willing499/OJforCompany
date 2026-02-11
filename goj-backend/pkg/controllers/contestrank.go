@@ -486,6 +486,7 @@ func GetContest(c *gin.Context) {
 			"totalScore":     contest.TotalScore,    // 返回比赛总分
 			"role":           contest.Role,
 			"duration":       contest.Duration,
+			"enableMonitor":  contest.EnableMonitor, // 是否开启监控
 			// 用户特定信息
 			"userStartTime": userStartTime,
 			"userEndTime":   userEndTime,

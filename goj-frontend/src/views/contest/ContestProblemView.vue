@@ -108,6 +108,26 @@
         </div>
       </div>
 
+      <!-- 摄像头监控小窗 -->
+      <div v-if="isMonitorEnabled && monitorInitialized" class="camera-preview">
+        <video ref="cameraPreviewRef" autoplay muted playsinline class="camera-video"></video>
+        <div class="camera-label">
+          <span class="camera-dot"></span>
+          监控中
+          <span v-if="violationCount > 0" class="violation-badge">{{ violationCount }}</span>
+        </div>
+      </div>
+
+      <!-- 监控权限拒绝遮罩 -->
+      <div v-if="monitorPermissionDenied" class="monitor-block-overlay">
+        <div class="monitor-block-content">
+          <div class="monitor-block-icon">⚠️</div>
+          <h2>需要监控权限</h2>
+          <p>本场考试需要开启屏幕录制和摄像头监控，请刷新页面后授予权限。</p>
+          <button class="action-btn" @click="() => window.location.reload()">刷新页面</button>
+        </div>
+      </div>
+
       <!-- 题目内容区域 -->
       <div class="answer-content">
         <!-- 选择题界面 -->
@@ -392,6 +412,7 @@ import * as monaco from 'monaco-editor'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import markedKatex from 'marked-katex-extension'
+import { useProctoring } from '@/utils/useProctoring'
 
 // 配置 marked 支持 KaTeX
 marked.use(
@@ -422,6 +443,20 @@ const router = useRouter()
 const userStore = useUserStore()
 const contestId = route.params.contestId as string
 const problemIndex = route.params.problemIndex as string
+
+// 监控系统
+const {
+  isMonitorEnabled,
+  isInitialized: monitorInitialized,
+  permissionDenied: monitorPermissionDenied,
+  violationCount,
+  initProctoring,
+  stopProctoring,
+  getCameraStream,
+} = useProctoring(contestId)
+
+// 摄像头预览
+const cameraPreviewRef = ref<HTMLVideoElement | null>(null)
 
 // 侧边栏状态
 const sidebarCollapsed = ref(false)
@@ -713,7 +748,12 @@ const handleFinishContest = async () => {
         })
       }
 
-      // 2. 交卷（会自动触发判题）
+      // 2. 停止监控录制
+      if (monitorInitialized.value) {
+        await stopProctoring()
+      }
+
+      // 3. 交卷（会自动触发判题）
       const response = await fetch(`/api/contests/${contestId}/finish`, {
         method: 'POST',
         headers: {
@@ -1315,6 +1355,20 @@ onMounted(async () => {
   
   // 获取用户已保存的答案
   await fetchUserAnswers()
+
+  // 初始化监控（在考试数据加载完成后）
+  console.log('[ContestProblem] Starting monitor initialization...')
+  const monitorOk = await initProctoring()
+  console.log('[ContestProblem] Monitor init result:', monitorOk, 'isMonitorEnabled:', isMonitorEnabled.value)
+  if (monitorOk && isMonitorEnabled.value) {
+    // 挂载摄像头预览
+    await nextTick()
+    const stream = getCameraStream()
+    console.log('[ContestProblem] Got camera stream:', !!stream)
+    if (cameraPreviewRef.value && stream) {
+      cameraPreviewRef.value.srcObject = stream
+    }
+  }
   
   // 后台预加载所有题目详情（不阻塞当前页面显示）
   preloadAllProblemDetails()
@@ -2440,6 +2494,98 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* 摄像头监控预览小窗 */
+.camera-preview {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: 160px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  z-index: 999;
+  background: #000;
+}
+
+.camera-video {
+  width: 100%;
+  display: block;
+  transform: scaleX(-1);
+}
+
+.camera-label {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.camera-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.violation-badge {
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 10px;
+  margin-left: 4px;
+}
+
+/* 监控权限拒绝遮罩 */
+.monitor-block-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.monitor-block-content {
+  text-align: center;
+  color: #fff;
+  max-width: 400px;
+}
+
+.monitor-block-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
+}
+
+.monitor-block-content h2 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+
+.monitor-block-content p {
+  font-size: 14px;
+  color: #ccc;
+  margin-bottom: 24px;
+  line-height: 1.6;
 }
 </style>
 

@@ -26,6 +26,9 @@
               <template #append>分钟</template>
             </el-input>
           </div>
+          <div class="form-group" style="width: 200px">
+            <el-switch v-model="formData.enableMonitor" active-text="开启监控" inactive-text="关闭" />
+          </div>
         </div>
 
         <div class="form-row">
@@ -283,6 +286,7 @@ const formData = ref({
   endTime: '',
   role: 'public',
   duration: 0,
+  enableMonitor: false,
   problems: [] as string[],
   problemScores: {} as Record<string, number>, // 题目分数映射
 })
@@ -414,11 +418,14 @@ const fetchContest = async () => {
     const data = await response.json()
     if (data.code === 200) {
       const contest = data.data
+      console.log('[EditContest] Loaded contest data:', contest)
+      console.log('[EditContest] enableMonitor from backend:', contest.enableMonitor)
       formData.value = {
         ...contest,
         problems: contest.problems ? contest.problems.split(',').filter(id => id.trim()) : [],
         problemScores: contest.problemScores || {}, // 加载分数映射
       }
+      console.log('[EditContest] formData.enableMonitor after load:', formData.value.enableMonitor)
 
       // 确保所有题目都有分数值（初始化缺失的分数）
       formData.value.problems.forEach(problemId => {
@@ -478,6 +485,8 @@ const save = async () => {
 
   const contestId = route.params.id
   isSaving.value = true
+  console.log('[EditContest] Saving contest, enableMonitor:', formData.value.enableMonitor)
+  console.log('[EditContest] Full formData:', JSON.stringify(formData.value, null, 2))
   try {
     const response = await fetch(`/api/contests/${contestId}`, {
       method: 'PUT',
@@ -493,6 +502,7 @@ const save = async () => {
       throw new Error(error.message || '更新失败')
     }
 
+    console.log('[EditContest] Contest updated successfully')
     ElMessage.success('更新成功')
     router.push('/admin/contest/manage')
   } catch (error) {

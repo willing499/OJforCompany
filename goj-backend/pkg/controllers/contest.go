@@ -89,6 +89,7 @@ type AddContestRequest struct {
 	Problems      []string                `json:"problems"`      // 题目列表（可选）
 	ProblemScores models.ProblemScoresMap `json:"problemScores"` // 题目分数映射
 	Duration      int                     `json:"duration"`      // 新增时长参数
+	EnableMonitor bool                    `json:"enableMonitor"` // 考试监控开关
 }
 
 // GetContests 获取比赛列表
@@ -293,8 +294,9 @@ func CreateContest(c *gin.Context) {
 		Role:          req.Role,
 		Problems:      problemsStr,
 		ProblemScores: req.ProblemScores,
-		TotalScore:    totalScore,   // 设置总分
-		Duration:      req.Duration, // Set duration
+		TotalScore:    totalScore,        // 设置总分
+		Duration:      req.Duration,      // Set duration
+		EnableMonitor: req.EnableMonitor, // 设置监控开关
 	}
 
 	if err := tx.Create(&contest).Error; err != nil {
@@ -338,6 +340,9 @@ func UpdateContest(c *gin.Context) {
 		})
 		return
 	}
+
+	// Debug log
+	fmt.Printf("[UpdateContest] Contest ID: %s, EnableMonitor: %v\n", contestID, req.EnableMonitor)
 
 	// 解析时间
 	startTime, err := time.Parse("2006-01-02T15:04:05Z", req.StartTime)
@@ -395,6 +400,7 @@ func UpdateContest(c *gin.Context) {
 		ProblemScores: req.ProblemScores, // 保存题目分数映射
 		TotalScore:    totalScore,        // 设置总分
 		Duration:      req.Duration,      // Update duration
+		EnableMonitor: req.EnableMonitor, // 更新监控开关
 	}
 
 	if err := config.DB.Model(&models.Contest{}).Where("id = ?", contestID).Updates(&contest).Error; err != nil {

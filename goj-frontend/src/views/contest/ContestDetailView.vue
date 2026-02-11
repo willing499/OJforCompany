@@ -12,6 +12,13 @@
             <h1>{{ contest.title }}</h1>
           </div>
           <div class="header-actions">
+            <router-link
+              v-if="userStore.userInfo?.role === 'admin'"
+              :to="`/contest/${contestId}/scores`"
+              class="admin-score-btn"
+            >
+              <i class="fas fa-chart-bar"></i> 成绩统计
+            </router-link>
             <div class="contest-status" :class="getStatusClass(contest)">
               {{ getStatusText(contest) }}
             </div>
@@ -436,6 +443,29 @@ onMounted(() => {
   gap: 1rem;
   align-items: center;
   margin: 1rem 0;
+}
+
+.admin-score-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--c600);
+  color: #ffffff;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.admin-score-btn:hover {
+  background: var(--c700);
+  transform: translateY(-1px);
+}
+
+.admin-score-btn i {
+  font-size: 0.9rem;
 }
 
 .contest-status {

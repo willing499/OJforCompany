@@ -280,6 +280,9 @@ func CreateContest(c *gin.Context) {
 		problemsStr = strings.Join(sortedProblems, ",")
 	}
 
+	// 计算总分
+	totalScore := calculateTotalScore(req.ProblemScores)
+
 	// 创建比赛记录
 	contest := models.Contest{
 		ID:            contestID,
@@ -290,6 +293,7 @@ func CreateContest(c *gin.Context) {
 		Role:          req.Role,
 		Problems:      problemsStr,
 		ProblemScores: req.ProblemScores,
+		TotalScore:    totalScore,   // 设置总分
 		Duration:      req.Duration, // Set duration
 	}
 
@@ -377,6 +381,9 @@ func UpdateContest(c *gin.Context) {
 		problemsStr = strings.Join(sortedProblems, ",")
 	}
 
+	// 计算总分
+	totalScore := calculateTotalScore(req.ProblemScores)
+
 	// 更新比赛
 	contest := models.Contest{
 		Title:         req.Title,
@@ -386,6 +393,7 @@ func UpdateContest(c *gin.Context) {
 		Role:          req.Role,
 		Problems:      problemsStr,
 		ProblemScores: req.ProblemScores, // 保存题目分数映射
+		TotalScore:    totalScore,        // 设置总分
 		Duration:      req.Duration,      // Update duration
 	}
 
@@ -459,21 +467,64 @@ func FinishContest(c *gin.Context) {
 		log.Printf("[FinishContest] Judged %d answers for user %d", judgeCount, userID)
 	}
 
-	// 7. 更新状态为 submitted
+	// 7. 计算总分（选择题+填空题+编程题AC）
+	// 7.1 获取选择题和填空题得分
+	var examScore int
+	config.DB.Model(&models.UserExamAnswer{}).
+		Where("exam_id = ? AND user_id = ?", uint(contestIDUint), userID).
+		Select("COALESCE(SUM(score), 0)").
+		Scan(&examScore)
+
+	// 7.2 统计编程题AC得分（ACM模式：通过=全部分值，不通过=0）
+	var programmingScore int
+	problemIDs := strings.Split(contest.Problems, ",")
+	for _, problemID := range problemIDs {
+		problemID = strings.TrimSpace(problemID)
+		if problemID == "" {
+			continue
+		}
+
+		// 查询该题目是否是编程题
+		var problem models.Problem
+		if err := config.DB.Where("id = ?", problemID).First(&problem).Error; err != nil {
+			continue
+		}
+		if problem.QuestionType == "PROGRAM" {
+			// 检查该用户是否AC了这道题
+			var acceptedCount int64
+			config.DB.Model(&models.Submission{}).
+				Where("user_id = ? AND problem_id = ? AND contest_id = ? AND status = ?",
+					userID, problemID, uint(contestIDUint), "Accepted").
+				Count(&acceptedCount)
+
+			if acceptedCount > 0 {
+				// AC了，获得全部分值
+				problemScore := 10 // 默认分值
+				if contest.ProblemScores != nil {
+					if score, ok := contest.ProblemScores[problemID]; ok && score > 0 {
+						problemScore = score
+					}
+				}
+				programmingScore += problemScore
+				log.Printf("[FinishContest] Problem %s: AC, score %d", problemID, problemScore)
+			} else {
+				log.Printf("[FinishContest] Problem %s: not AC, score 0", problemID)
+			}
+		}
+	}
+
+	totalScore := examScore + programmingScore
+	log.Printf("[FinishContest] User %d total score: %d (exam: %d, programming: %d)", userID, totalScore, examScore, programmingScore)
+
+	// 8. 更新状态为 submitted 并保存分数
 	if err := config.DB.Model(&cu).Updates(map[string]interface{}{
 		"status":      "submitted",
 		"submit_time": time.Now(),
+		"score":       totalScore,
 	}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "交卷失败"})
 		return
 	}
-
-	// 8. 获取判题结果统计
-	var totalScore int
-	config.DB.Model(&models.UserExamAnswer{}).
-		Where("exam_id = ? AND user_id = ?", uint(contestIDUint), userID).
-		Select("COALESCE(SUM(score), 0)").
-		Scan(&totalScore)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,

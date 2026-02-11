@@ -38,8 +38,14 @@
               <span class="time-label">结束：</span>
               <span class="time-value">{{ new Date(contest.endTime).toLocaleString() }}</span>
             </div>
+            <div class="time-item">
+              <span class="time-label">时长：</span>
+              <span class="time-value">
+                {{ contest.duration === 0 ? '不限时长' : `${contest.duration}分钟` }}
+              </span>
+            </div>
           </div>
-          <p class="description">
+          <!-- <p class="description">
             {{
               contest.description.length > 20
                 ? contest.description.substring(0, 18) + '...'
@@ -57,13 +63,13 @@
             <router-link :to="`/contest/${contest.id}/rank`" class="rank-btn" @click.stop>
               排名
             </router-link>
-            <!-- <button
+            <button
               class="participants-btn"
               @click.stop="viewParticipants(contest)"
             >
               参与者
-            </button> -->
-          </div>
+            </button>
+          </div> -->
         </div>
       </template>
       <div v-else class="loading-container">

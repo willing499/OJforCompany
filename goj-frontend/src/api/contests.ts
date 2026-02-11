@@ -29,6 +29,9 @@ export interface ContestListResponse {
 export const contestsApi = {
   getContests: (params: ContestListParams): Promise<ApiResponse<ContestListResponse>> =>
     request.get('/contests', { params }),
+  
+  getContestScores: (contestId: string): Promise<ApiResponse<any>> =>
+    request.get(`/contests/${contestId}/scores`)
 }
 
 export const getContestStatus = (startTime: string, endTime: string): string => {

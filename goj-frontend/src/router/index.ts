@@ -208,6 +208,15 @@ const routes: Array<RouteRecordRaw> = [
       problemIndex: route.params.problemIndex,
     }),
   },
+  {
+    path: '/contest/:id/scores',
+    name: 'contest-scores',
+    component: () => import('@/views/contest/ContestScoresView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+  },
   // [Disabled] 禁用考试排名功能
   // {
   //   path: '/contest/:id/rank',

@@ -406,6 +406,7 @@ func GetContest(c *gin.Context) {
 	var userStartTime *time.Time
 	var userEndTime *time.Time
 	var userStatus string // "allowed", "running", "submitted"
+	var userScore *int
 
 	// 管理员跳过授权检查
 	if role != "admin" && contest.Role != "public" {
@@ -427,6 +428,9 @@ func GetContest(c *gin.Context) {
 		}
 
 		userStatus = cu.Status
+		if cu.Status == "submitted" {
+			userScore = &cu.Score
+		}
 		if cu.FirstLoginTime != nil {
 			userStartTime = cu.FirstLoginTime
 			if contest.Duration > 0 {
@@ -479,12 +483,14 @@ func GetContest(c *gin.Context) {
 			"problems":       contest.Problems,
 			"problemScores":  contest.ProblemScores, // 返回题目分数映射
 			"problemDetails": problemDetails,        // 返回题目详情列表
+			"totalScore":     contest.TotalScore,    // 返回比赛总分
 			"role":           contest.Role,
 			"duration":       contest.Duration,
 			// 用户特定信息
 			"userStartTime": userStartTime,
 			"userEndTime":   userEndTime,
 			"userStatus":    userStatus,
+			"userScore":     userScore, // 返回用户得分
 		},
 	})
 }
@@ -923,4 +929,85 @@ func ClearContestRankCache(contestID string) {
 
 	config.RDB.Del(context.Background(), cacheKeyACM)
 	config.RDB.Del(context.Background(), cacheKeyIOI)
+}
+
+// GetContestScores 获取比赛成绩统计（管理员用）
+func GetContestScores(c *gin.Context) {
+	// 验证管理员权限
+	role := c.GetString("role")
+	if role != "admin" {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    403,
+			"message": "无权限访问",
+		})
+		return
+	}
+
+	contestID := c.Param("id")
+
+	// 1. 获取比赛信息
+	var contest models.Contest
+	if err := config.DB.First(&contest, contestID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    404,
+			"message": "比赛不存在",
+		})
+		return
+	}
+
+	// 2. 获取所有参赛用户及其成绩
+	var contestUsers []struct {
+		UserID     uint      `json:"userId"`
+		Username   string    `json:"username"`
+		Score      int       `json:"score"`
+		Status     string    `json:"status"`
+		SubmitTime time.Time `json:"submitTime"`
+	}
+
+	err := config.DB.Table("contest_users").
+		Select("contest_users.user_id, users.username, contest_users.score, contest_users.status, contest_users.submit_time").
+		Joins("LEFT JOIN users ON users.id = contest_users.user_id").
+		Where("contest_users.contest_id = ? AND contest_users.status = ?", contestID, "submitted").
+		Order("contest_users.score DESC").
+		Find(&contestUsers).Error
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": "获取成绩列表失败",
+		})
+		return
+	}
+
+	// 3. 构造返回数据
+	type ScoreItem struct {
+		Rank       int       `json:"rank"`
+		UserID     uint      `json:"userId"`
+		Username   string    `json:"username"`
+		Score      int       `json:"score"`
+		TotalScore int       `json:"totalScore"`
+		SubmitTime time.Time `json:"submitTime"`
+	}
+
+	var scores []ScoreItem
+	for i, cu := range contestUsers {
+		scores = append(scores, ScoreItem{
+			Rank:       i + 1,
+			UserID:     cu.UserID,
+			Username:   cu.Username,
+			Score:      cu.Score,
+			TotalScore: contest.TotalScore,
+			SubmitTime: cu.SubmitTime,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": map[string]interface{}{
+			"contestId":   contest.ID,
+			"contestName": contest.Title,
+			"totalScore":  contest.TotalScore,
+			"scores":      scores,
+		},
+	})
 }

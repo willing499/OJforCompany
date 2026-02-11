@@ -119,7 +119,8 @@ func SetupRoutes(r *gin.Engine) {
 		protected.DELETE("/contests/:id", middleware.AdminRequired(), controllers.DeleteContest)            // [Admin Only]
 		// [Disabled] 禁用排名功能
 		// protected.GET("/contests/:id/rank", controllers.GetContestRank)
-		protected.GET("/contests/:id", controllers.GetContest) // 获取考试详情
+		protected.GET("/contests/:id", controllers.GetContest)                                          // 获取考试详情
+		protected.GET("/contests/:id/scores", middleware.AdminRequired(), controllers.GetContestScores) // [Admin Only] 获取成绩统计
 		// [Disabled] 禁用排名导出
 		// protected.GET("/contests/:id/rank/export", controllers.ExportContestRank)
 

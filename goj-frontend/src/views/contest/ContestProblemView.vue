@@ -84,7 +84,7 @@
           <div class="title-left">
             <div class="problem-title">
               <span class="problem-id">{{ currentProblemIndex + 1 }}.</span>
-              <h1>{{ problem.title }}</h1>
+              <h1>{{ problem.title }}<span v-if="problem.score" class="problem-score">({{ problem.score }}分)</span></h1>
             </div>
           </div>
           <div class="title-actions">
@@ -1569,6 +1569,13 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.problem-score {
+  margin-left: 0.5rem;
+  color: var(--c600);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .title-actions {

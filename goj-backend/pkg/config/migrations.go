@@ -97,6 +97,19 @@ func AutoMigrate() error {
 		log.Println("Added problem_scores column to contests table")
 	}
 
+	// 添加 total_score 列到 contests 表
+	if !DB.Migrator().HasColumn(&models.Contest{}, "total_score") {
+		if err := DB.Migrator().AddColumn(&models.Contest{}, "total_score"); err != nil {
+			return fmt.Errorf("failed to add total_score column: %v", err)
+		}
+		log.Println("Added total_score column to contests table")
+
+		// 设置默认值为 0
+		if err := DB.Exec("UPDATE contests SET total_score = 0 WHERE total_score IS NULL").Error; err != nil {
+			log.Printf("Warning: failed to set default total_score: %v", err)
+		}
+	}
+
 	// 创建 discussion_seq 表
 	if err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS discussion_seq (

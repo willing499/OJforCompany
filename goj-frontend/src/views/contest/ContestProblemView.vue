@@ -103,13 +103,17 @@
             >
               交卷
             </button>
-            <router-link :to="`/contest/${contestId}`" class="action-btn">返回比赛</router-link>
           </div>
         </div>
       </div>
 
-      <!-- 摄像头监控小窗 -->
-      <div v-if="isMonitorEnabled && monitorInitialized" class="camera-preview">
+      <!-- 摄像头监控小窗（可拖动） -->
+      <div 
+        v-if="isMonitorEnabled && monitorInitialized" 
+        class="camera-preview"
+        :style="{ left: cameraPosition.x + 'px', top: cameraPosition.y + 'px' }"
+        @mousedown="startDragCamera"
+      >
         <video ref="cameraPreviewRef" autoplay muted playsinline class="camera-video"></video>
         <div class="camera-label">
           <span class="camera-dot"></span>
@@ -457,6 +461,11 @@ const {
 
 // 摄像头预览
 const cameraPreviewRef = ref<HTMLVideoElement | null>(null)
+
+// 摄像头拖动相关状态
+const cameraPosition = ref({ x: window.innerWidth - 176, y: window.innerHeight - 200 }) // 初始位置：右下角
+const isDraggingCamera = ref(false)
+const dragStartPos = ref({ x: 0, y: 0 })
 
 // 侧边栏状态
 const sidebarCollapsed = ref(false)
@@ -1359,6 +1368,40 @@ const getDifficultyGradient = (level: number) => {
   }
 }
 
+// 摄像头拖动相关函数
+const startDragCamera = (e: MouseEvent) => {
+  isDraggingCamera.value = true
+  dragStartPos.value = {
+    x: e.clientX - cameraPosition.value.x,
+    y: e.clientY - cameraPosition.value.y
+  }
+  document.addEventListener('mousemove', dragCamera)
+  document.addEventListener('mouseup', stopDragCamera)
+  e.preventDefault()
+}
+
+const dragCamera = (e: MouseEvent) => {
+  if (!isDraggingCamera.value) return
+  
+  const newX = e.clientX - dragStartPos.value.x
+  const newY = e.clientY - dragStartPos.value.y
+  
+  // 限制在窗口范围内（考虑小窗尺寸160px宽）
+  const maxX = window.innerWidth - 160
+  const maxY = window.innerHeight - 120
+  
+  cameraPosition.value = {
+    x: Math.max(0, Math.min(newX, maxX)),
+    y: Math.max(0, Math.min(newY, maxY))
+  }
+}
+
+const stopDragCamera = () => {
+  isDraggingCamera.value = false
+  document.removeEventListener('mousemove', dragCamera)
+  document.removeEventListener('mouseup', stopDragCamera)
+}
+
 // 生命周期
 onMounted(async () => {
   if (!userStore.token) {
@@ -1402,6 +1445,8 @@ onUnmounted(() => {
   if (timer.value) clearInterval(timer.value)
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
+  document.removeEventListener('mousemove', dragCamera)
+  document.removeEventListener('mouseup', stopDragCamera)
   if (editor) {
     editor.dispose()
   }
@@ -2523,14 +2568,23 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
 /* 摄像头监控预览小窗 */
 .camera-preview {
   position: fixed;
-  bottom: 16px;
-  right: 16px;
   width: 160px;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
   z-index: 999;
   background: #000;
+  cursor: move;
+  user-select: none;
+  transition: box-shadow 0.2s;
+}
+
+.camera-preview:hover {
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.3);
+}
+
+.camera-preview:active {
+  cursor: grabbing;
 }
 
 .camera-video {

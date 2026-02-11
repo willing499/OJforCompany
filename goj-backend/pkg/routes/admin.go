@@ -16,6 +16,8 @@ func SetupAdminRoutes(router *gin.Engine) {
 		// 系统还原
 		admin.POST("/system/restore", controllers.RestoreSystem)
 		// 题目管理
+		admin.POST("/problems/add", controllers.AddProblem)              // 添加编程题
+		admin.POST("/problems/exam/add", controllers.CreateExamQuestion) // 添加考试题目（选择题/填空题）
 		admin.GET("/problems", controllers.GetAdminProblems)
 		admin.DELETE("/problems/:id", controllers.DeleteProblem)
 		admin.GET("/problems/:id", controllers.GetProblemDetail)

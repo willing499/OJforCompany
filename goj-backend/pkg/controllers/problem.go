@@ -1247,6 +1247,15 @@ func GetContestProblem(c *gin.Context) {
 		isExamQuestion = true
 	}
 
+	// 获取比赛中该题目的分值（从 Contest.ProblemScores 映射中获取）
+	var contestScore int
+	if score, exists := contest.ProblemScores[problemID]; exists {
+		contestScore = score
+	} else {
+		// 如果比赛配置中没有该题目的分值，使用题目文件中的默认分值
+		contestScore = fullProblem.Score
+	}
+
 	// 组合返回数据
 	response := gin.H{
 		"id":              problem.ID,
@@ -1262,12 +1271,12 @@ func GetContestProblem(c *gin.Context) {
 		"acceptedCount":   problem.AcceptedCount,
 		"submissionCount": problem.SubmissionCount,
 		"status":          status,
+		"score":           contestScore, // 添加比赛题目分值
 	}
 
 	// 如果是考试题目，添加额外字段
 	if isExamQuestion {
 		response["questionType"] = examQuestion.QuestionType
-		response["score"] = fullProblem.Score
 
 		if examQuestion.QuestionType == models.QuestionTypeChoice && examQuestion.ChoiceDetail != nil {
 			response["choiceType"] = examQuestion.ChoiceDetail.ChoiceType

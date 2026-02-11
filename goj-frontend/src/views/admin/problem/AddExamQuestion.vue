@@ -316,7 +316,7 @@ const save = async () => {
   
   isSaving.value = true
   try {
-    const response = await fetch('/api/problems/exam/add', {
+    const response = await fetch('/api/admin/problems/exam/add', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

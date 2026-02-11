@@ -160,7 +160,7 @@ const importQuestions = async () => {
     for (let i = 0; i < questions.length; i++) {
       const question = questions[i]
       try {
-        const response = await fetch('/api/problems/exam/add', {
+        const response = await fetch('/api/admin/problems/exam/add', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

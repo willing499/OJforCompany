@@ -126,7 +126,7 @@ const save = async () => {
 
   isSaving.value = true
   try {
-    const response = await fetch('/api/problems/add', {
+    const response = await fetch('/api/admin/problems/add', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -296,6 +296,10 @@ const handleImageUpload = async (event: Event) => {
                 :label="option.label"
               />
             </el-select>
+          </div>
+
+          <div class="form-group">
+            <el-input-number v-model="formData.score" :min="0" :max="1000" placeholder="题目分值" @change="saveDraft" />
           </div>
 
           <div class="form-group">

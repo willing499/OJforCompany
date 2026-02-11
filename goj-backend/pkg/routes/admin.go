@@ -34,6 +34,14 @@ func SetupAdminRoutes(router *gin.Engine) {
 		admin.DELETE("/problem/data/:id/:filename", controllers.DeleteProblemDataFile)
 		admin.DELETE("/problem/data/:id/batch", controllers.BatchDeleteProblemData)
 
+		// 样例配置管理
+		admin.GET("/problem/sample/:id", controllers.GetProblemSampleConfig)    // 获取样例配置
+		admin.PUT("/problem/sample/:id", controllers.UpdateProblemSampleConfig) // 更新样例配置
+		admin.GET("/problem/sample/:id/data", controllers.GetProblemSamples)    // 获取样例数据
+
+		// 开发工具
+		admin.POST("/devtools/set-samples", controllers.DevToolSetAllSamples) // 批量设置样例数量
+
 		// 用户管理
 		admin.GET("/users", controllers.GetUsers)
 		admin.PUT("/users/:id/role", controllers.SetUserRole)

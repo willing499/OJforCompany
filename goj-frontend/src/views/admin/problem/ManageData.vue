@@ -41,6 +41,34 @@
       </el-button>
     </div>
 
+    <!-- 样例配置面板 -->
+    <div class="sample-config-panel">
+      <el-card>
+        <template #header>
+          <div class="card-header">
+            <span>样例数据配置</span>
+            <el-button type="primary" size="small" @click="saveSampleConfig" :loading="savingSample">
+              保存配置
+            </el-button>
+          </div>
+        </template>
+        <div class="sample-config-content">
+          <div class="config-row">
+            <label>样例数量:</label>
+            <el-select v-model="sampleCount" placeholder="请选择样例数量" style="width: 200px">
+              <el-option
+                v-for="num in [0, 1, 2, 3, 4]"
+                :key="num"
+                :label="num === 0 ? '无样例' : `${num} 组`"
+                :value="num"
+              />
+            </el-select>
+            <span class="config-tip">（前n组测试数据将作为样例显示给用户）</span>
+          </div>
+        </div>
+      </el-card>
+    </div>
+
     <div class="file-list-panel">
       <el-table
         v-loading="loading"
@@ -147,6 +175,10 @@ const selectedFiles = ref<TestFile[]>([])
 const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
+
+// 样例配置
+const sampleCount = ref(1)
+const savingSample = ref(false)
 
 // 文件预览对话框
 const previewDialog = ref({
@@ -449,9 +481,62 @@ const handlePageSizeChange = () => {
   fetchFiles() // 重新获取数据
 }
 
+// 获取样例配置
+const fetchSampleConfig = async () => {
+  try {
+    const response = await fetch(`/api/admin/problem/sample/${problemId}`, {
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+      },
+    })
+
+    if (!response.ok) {
+      throw new Error('获取样例配置失败')
+    }
+
+    const data = await response.json()
+    if (data.code === 200 && data.data) {
+      sampleCount.value = data.data.sampleCount || 1
+    }
+  } catch (error) {
+    console.error('获取样例配置失败:', error)
+  }
+}
+
+// 保存样例配置
+const saveSampleConfig = async () => {
+  savingSample.value = true
+  try {
+    const response = await fetch(`/api/admin/problem/sample/${problemId}`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ sampleCount: sampleCount.value }),
+    })
+
+    if (!response.ok) {
+      throw new Error('保存样例配置失败')
+    }
+
+    const data = await response.json()
+    if (data.code === 200) {
+      ElMessage.success('样例配置保存成功')
+    } else {
+      throw new Error(data.message || '保存失败')
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '保存样例配置失败')
+  } finally {
+    savingSample.value = false
+  }
+}
+
 // 确保在组件挂载时获取数据
 onMounted(() => {
   fetchFiles()
+  fetchSampleConfig()
 })
 </script>
 
@@ -478,6 +563,37 @@ onMounted(() => {
   backdrop-filter: blur(10px);
   border-radius: 8px;
   border: 1px solid var(--slate-200);
+}
+
+.sample-config-panel {
+  margin-bottom: 1.5rem;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sample-config-content {
+  padding: 1rem 0;
+}
+
+.config-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.config-row label {
+  font-weight: 500;
+  color: var(--text-dark);
+  min-width: 80px;
+}
+
+.config-tip {
+  color: var(--text-gray);
+  font-size: 0.9rem;
 }
 
 .file-list-panel {

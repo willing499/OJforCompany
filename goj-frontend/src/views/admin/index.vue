@@ -63,6 +63,11 @@
           <span>系统还原</span>
         </el-menu-item>
 
+        <el-menu-item index="/admin/devtools">
+          <el-icon><Tools /></el-icon>
+          <span>开发工具</span>
+        </el-menu-item>
+
         <!-- <el-menu-item index="project-config">
           <el-icon><Tools /></el-icon>
           <span>项目配置</span>
@@ -79,7 +84,7 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { Monitor, Setting, Grid, HomeFilled, RefreshLeft } from '@element-plus/icons-vue'
+import { Monitor, Setting, Grid, HomeFilled, RefreshLeft, Tools } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/modules/user'

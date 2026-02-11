@@ -194,6 +194,11 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/admin/website/basic.vue'),
         meta: { requiresAdmin: true }
       },
+      {
+        path: 'devtools',
+        component: () => import('@/views/admin/DevTools.vue'),
+        meta: { requiresAdmin: true }
+      },
     ],
   },
   {

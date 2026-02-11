@@ -1280,6 +1280,15 @@ func GetContestProblem(c *gin.Context) {
 		}
 	}
 
+	// 获取并返回样例数据（如果有配置）
+	var sampleConfig models.ProblemSample
+	if err := config.DB.Where("problem_id = ?", problemID).First(&sampleConfig).Error; err == nil && sampleConfig.SampleCount > 0 {
+		samples := readSampleData(problemID, sampleConfig.SampleCount)
+		if len(samples) > 0 {
+			response["samples"] = samples
+		}
+	}
+
 	log.Printf("Debug - Final status in response: %s", status)
 
 	c.JSON(http.StatusOK, gin.H{

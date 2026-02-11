@@ -175,6 +175,24 @@
               </div>
             </div>
             <div class="problem-content markdown-body" v-html="renderedContent"></div>
+
+            <!-- 样例数据展示 -->
+            <div v-if="problem.samples && problem.samples.length > 0" class="samples-section">
+              <h3>样例数据</h3>
+              <div v-for="(sample, index) in problem.samples" :key="index" class="sample-item">
+                <div class="sample-header">样例 {{ index + 1 }}</div>
+                <div class="sample-content">
+                  <div class="sample-input">
+                    <div class="sample-label">输入</div>
+                    <pre class="sample-code">{{ sample.input }}</pre>
+                  </div>
+                  <div class="sample-output">
+                    <div class="sample-label">输出</div>
+                    <pre class="sample-code">{{ sample.output }}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 可拖动分隔条 -->
@@ -1796,6 +1814,47 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
 
 .problem-content {
   margin-bottom: 2rem;
+}
+
+.samples-section {
+  margin-bottom: 2rem;
+}
+
+.sample-item {
+  margin-bottom: 1.5rem;
+}
+
+.sample-header {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text-primary);
+  margin-bottom: 0.75rem;
+}
+
+.sample-input,
+.sample-output {
+  margin-bottom: 1rem;
+}
+
+.sample-label {
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--text-gray);
+  margin-bottom: 0.5rem;
+}
+
+.sample-code {
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 6px;
+  padding: 1rem;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 .resizer {

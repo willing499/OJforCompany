@@ -775,6 +775,11 @@ const handleFinishContest = async () => {
           duration: 3000
         })
         
+        // 更新本地考试状态为已交卷，防止返回题目页
+        if (contestInfo.value) {
+          contestInfo.value.userStatus = 'submitted'
+        }
+        
         // 清空本地答案
         examAnswers.value = {}
         
@@ -915,6 +920,12 @@ const fetchProblemDetail = async (problemIndexStr: string, forceRefresh = false)
       console.log('[Cache] Using cached problem details for', problemId)
       problem.value = problemDetailsCache.value[problemId]
       
+      // 确保缓存数据也有最新的分数信息
+      const problemInList = allProblems.value[index]
+      if (problemInList?.score !== undefined) {
+        problem.value.score = problemInList.score
+      }
+      
       // 直接使用缓存数据，恢复对应题型的状态
       loadProblemUI()
       loading.value = false
@@ -941,14 +952,19 @@ const fetchProblemDetail = async (problemIndexStr: string, forceRefresh = false)
 
     const result = await response.json()
     if (result.code === 200) {
+      // 从allProblems中获取该题目的分数信息
+      const problemInList = allProblems.value[index]
+      const score = problemInList?.score || 0
+      
       problem.value = {
         ...result.data,
         status: result.data.status || 'unattempted',
+        score: score, // 确保包含分数信息
       }
       
       // 缓存题目详情
       problemDetailsCache.value[problemId] = problem.value
-      console.log('[Cache] Cached problem details for', problemId)
+      console.log('[Cache] Cached problem details for', problemId, 'score:', score)
 
       // 加载UI
       loadProblemUI()
@@ -1352,6 +1368,14 @@ onMounted(async () => {
   
   // 并行获取考试信息和题目列表
   await Promise.all([fetchContestInfo(), fetchProblems()])
+  
+  // 检查用户是否已交卷，如果已交卷则禁止进入题目页
+  if (contestInfo.value?.userStatus === 'submitted') {
+    console.log('[ContestProblem] User already submitted, redirecting to detail page')
+    ElMessage.warning('您已交卷，无法继续答题')
+    router.replace(`/contest/${contestId}`)
+    return
+  }
   
   // 获取用户已保存的答案
   await fetchUserAnswers()

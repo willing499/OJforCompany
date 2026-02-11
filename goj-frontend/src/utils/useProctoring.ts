@@ -151,16 +151,70 @@ export function useProctoring(examId: string) {
 
     console.log('[Proctor] Monitor enabled, requesting permissions...')
     // 2. 请求权限
+    let retryCount = 0
+    const maxRetries = 3
+    
+    while (retryCount < maxRetries) {
+      try {
+        // 请求屏幕共享 - 强制要求选择整个屏幕
+        console.log('[Proctor] Requesting screen share (attempt', retryCount + 1, ')...')
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            displaySurface: 'monitor', // 提示浏览器优先显示"整个屏幕"选项
+          } as any, // TypeScript类型定义可能不完整，使用any
+          audio: false,
+          preferCurrentTab: false, // Chrome 94+，不默认选中当前标签页
+        } as any)
+        
+        // 检测用户实际选择的类型
+        const videoTrack = screenStream.getVideoTracks()[0]
+        const settings = videoTrack.getSettings()
+        console.log('[Proctor] Screen share settings:', settings)
+        
+        // 如果用户选择的不是整个屏幕，拒绝并要求重新选择
+        if (settings.displaySurface && settings.displaySurface !== 'monitor') {
+          console.warn('[Proctor] User selected', settings.displaySurface, 'instead of monitor')
+          screenStream.getTracks().forEach(t => t.stop())
+          screenStream = null
+          
+          retryCount++
+          if (retryCount >= maxRetries) {
+            throw new Error('为确保监控有效性，必须选择"整个屏幕"进行共享，不允许仅共享窗口或标签页。')
+          }
+          
+          // 提示用户重新选择
+          await ElMessageBox.alert(
+            `检测到您选择了"${settings.displaySurface === 'window' ? '窗口' : '浏览器标签页'}"而非整个屏幕。\n\n为确保考试监控的完整性，必须共享整个屏幕。\n请在下次选择时点击"整个屏幕"选项。`,
+            '请选择整个屏幕',
+            {
+              confirmButtonText: '重新选择',
+              type: 'warning',
+            },
+          )
+          continue // 重新请求
+        }
+        
+        console.log('[Proctor] Screen share granted - full monitor')
+        break // 选择正确，跳出循环
+        
+      } catch (err: any) {
+        if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+          // 用户取消了选择
+          console.error('[Proctor] Screen share denied or cancelled')
+          throw new Error('必须授权屏幕共享才能进入考试')
+        } else if (err.message && err.message.includes('整个屏幕')) {
+          // 我们抛出的自定义错误（达到重试上限）
+          throw err
+        } else {
+          // 其他错误
+          console.error('[Proctor] Screen share error:', err)
+          throw err
+        }
+      }
+    }
+    
+    // 请求摄像头
     try {
-      // 请求屏幕共享
-      console.log('[Proctor] Requesting screen share...')
-      screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false,
-      })
-      console.log('[Proctor] Screen share granted')
-
-      // 请求摄像头
       console.log('[Proctor] Requesting camera...')
       cameraStream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480 },
@@ -168,7 +222,14 @@ export function useProctoring(examId: string) {
       })
       console.log('[Proctor] Camera granted')
     } catch (err) {
-      console.error('[Proctor] Permission denied:', err)
+      console.error('[Proctor] Camera permission denied:', err)
+      
+      // 清理已获得的屏幕流
+      if (screenStream) {
+        screenStream.getTracks().forEach(t => t.stop())
+        screenStream = null
+      }
+      
       permissionDenied.value = true
 
       // 弹出不可关闭的提示

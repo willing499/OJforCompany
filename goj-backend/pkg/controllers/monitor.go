@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/models"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 const monitorDataDir = "data/monitor"
@@ -115,20 +117,22 @@ func UploadMonitorChunk(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "分片上传成功"})
 }
 
-// LogMonitorEvent 违规事件日志
+// LogMonitorEvent 记录监控事件（包括启动、停止、中断、违规等所有事件）
 // POST /api/monitor/log-event
 func LogMonitorEvent(c *gin.Context) {
 	userID, _ := c.Get("userID")
 	uid := userID.(uint)
 
 	var req struct {
-		ExamID    string `json:"exam_id" binding:"required"`
-		EventType string `json:"event_type" binding:"required"` // screen_switch, tab_switch, window_blur, fullscreen_exit
-		Timestamp int64  `json:"timestamp"`
+		ExamID    string                 `json:"exam_id" binding:"required"`
+		SessionID string                 `json:"session_id"` // 会话ID（可选，monitor_start时前端生成）
+		EventType string                 `json:"event_type" binding:"required"`
+		Timestamp int64                  `json:"timestamp"`
+		Metadata  map[string]interface{} `json:"metadata"` // 元数据（JSON对象）
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误: " + err.Error()})
 		return
 	}
 
@@ -136,7 +140,7 @@ func LogMonitorEvent(c *gin.Context) {
 		req.Timestamp = time.Now().UnixMilli()
 	}
 
-	// 构建日志文件路径: ./data/monitor/{exam_id}/{user_id}/events.log
+	// 1. 写入文件系统日志（便于直接查看）
 	dir := filepath.Join(monitorDataDir, req.ExamID, fmt.Sprintf("%d", uid))
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		log.Printf("[Monitor] Failed to create log dir: %v", err)
@@ -153,12 +157,80 @@ func LogMonitorEvent(c *gin.Context) {
 	}
 	defer f.Close()
 
-	// 写入日志行
-	logLine := fmt.Sprintf("[%s] user=%d event=%s timestamp=%d\n",
-		time.Now().Format("2006-01-02 15:04:05"), uid, req.EventType, req.Timestamp)
+	// 格式化日志行：[时间] session=xxx event=xxx metadata={...}
+	logLine := fmt.Sprintf("[%s] session=%s event=%s timestamp=%d metadata=%v\n",
+		time.Now().Format("2006-01-02 15:04:05"), req.SessionID, req.EventType, req.Timestamp, req.Metadata)
 	f.WriteString(logLine)
 
-	// 更新或创建日志类型的监控记录
+	// 2. 写入数据库事件表
+	event := models.ExamMonitorEvent{
+		ExamID:    req.ExamID,
+		UserID:    uid,
+		SessionID: req.SessionID,
+		EventType: req.EventType,
+		Timestamp: req.Timestamp,
+	}
+
+	// 转换 metadata 为 JSON（使用 gorm 的 datatypes.JSON）
+	if req.Metadata != nil {
+		metadataJSON, err := json.Marshal(req.Metadata)
+		if err == nil {
+			event.Metadata = metadataJSON
+		}
+	}
+
+	if err := config.DB.Create(&event).Error; err != nil {
+		log.Printf("[Monitor] Failed to save event to DB: %v", err)
+	}
+
+	// 3. 处理特定事件类型的逻辑
+	switch req.EventType {
+	case models.EventTypeMonitorStart:
+		// 创建新会话记录
+		session := models.ExamMonitorSession{
+			ExamID:    req.ExamID,
+			UserID:    uid,
+			SessionID: req.SessionID,
+			StartTime: req.Timestamp,
+		}
+		config.DB.Create(&session)
+		log.Printf("[Monitor] 会话启动: exam=%s user=%d session=%s", req.ExamID, uid, req.SessionID)
+
+	case models.EventTypeMonitorStop, models.EventTypeMonitorInterrupt:
+		// 更新会话结束信息
+		var session models.ExamMonitorSession
+		if err := config.DB.Where("session_id = ?", req.SessionID).First(&session).Error; err == nil {
+			endReason := "normal_finish"
+			if req.EventType == models.EventTypeMonitorInterrupt {
+				endReason = "page_unload"
+			}
+			if reasonVal, ok := req.Metadata["reason"].(string); ok {
+				endReason = reasonVal
+			}
+
+			duration := req.Timestamp - session.StartTime
+			if durationVal, ok := req.Metadata["duration"].(float64); ok {
+				duration = int64(durationVal)
+			}
+
+			config.DB.Model(&session).Updates(map[string]interface{}{
+				"end_time":   req.Timestamp,
+				"duration":   duration,
+				"end_reason": endReason,
+			})
+			log.Printf("[Monitor] 会话结束: session=%s reason=%s duration=%dms", req.SessionID, endReason, duration)
+		}
+
+	case models.EventTypeScreenSwitch, models.EventTypeWindowBlur, models.EventTypePermissionRevoke:
+		// 增加违规计数
+		if req.SessionID != "" {
+			config.DB.Model(&models.ExamMonitorSession{}).
+				Where("session_id = ?", req.SessionID).
+				UpdateColumn("violation_count", gorm.Expr("violation_count + 1"))
+		}
+	}
+
+	// 4. 更新或创建日志类型的监控记录（保持向后兼容）
 	var record models.ExamMonitorRecord
 	result := config.DB.Where("exam_id = ? AND user_id = ? AND resource_type = ?", req.ExamID, uid, models.ResourceTypeEventLog).First(&record)
 
@@ -186,7 +258,9 @@ func FinishMonitorRecording(c *gin.Context) {
 	uid := userID.(uint)
 
 	var req struct {
-		ExamID string `json:"exam_id" binding:"required"`
+		ExamID    string `json:"exam_id" binding:"required"`
+		SessionID string `json:"session_id"` // 可选
+		Duration  int64  `json:"duration"`   // 可选（毫秒）
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -194,10 +268,28 @@ func FinishMonitorRecording(c *gin.Context) {
 		return
 	}
 
-	// 将该用户的所有录制记录状态设为已完成
+	// 1. 将该用户的所有录制记录状态设为已完成
 	config.DB.Model(&models.ExamMonitorRecord{}).
 		Where("exam_id = ? AND user_id = ? AND status = ?", req.ExamID, uid, models.RecordStatusRecording).
 		Update("status", models.RecordStatusCompleted)
+
+	// 2. 如果提供了 session_id，更新会话结束状态
+	if req.SessionID != "" {
+		var session models.ExamMonitorSession
+		if err := config.DB.Where("session_id = ?", req.SessionID).First(&session).Error; err == nil {
+			updates := map[string]interface{}{
+				"end_time":   time.Now().UnixMilli(),
+				"end_reason": "normal_finish",
+			}
+			if req.Duration > 0 {
+				updates["duration"] = req.Duration
+			} else {
+				updates["duration"] = time.Now().UnixMilli() - session.StartTime
+			}
+			config.DB.Model(&session).Updates(updates)
+			log.Printf("[Monitor] 会话正常结束: session=%s duration=%dms", req.SessionID, updates["duration"])
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "录制已结束"})
 }
@@ -218,5 +310,97 @@ func GetMonitorStatus(c *gin.Context) {
 		"data": gin.H{
 			"enableMonitor": contest.EnableMonitor,
 		},
+	})
+}
+
+// GetUserMonitorReview 获取用户的监控审核数据（管理员用）
+// GET /api/monitor/review/:examId/:userId
+func GetUserMonitorReview(c *gin.Context) {
+	examID := c.Param("examId")
+	userID := c.Param("userId")
+
+	// 1. 获取所有会话记录
+	var sessions []models.ExamMonitorSession
+	config.DB.Where("exam_id = ? AND user_id = ?", examID, userID).
+		Order("start_time ASC").
+		Find(&sessions)
+
+	// 2. 获取所有事件记录
+	var events []models.ExamMonitorEvent
+	config.DB.Where("exam_id = ? AND user_id = ?", examID, userID).
+		Order("timestamp ASC").
+		Find(&events)
+
+	// 3. 计算监控统计数据
+	var totalDuration int64 = 0
+	var totalViolations int = 0
+	var interruptCount int = 0
+
+	for _, session := range sessions {
+		totalDuration += session.Duration
+		totalViolations += session.ViolationCount
+		if session.EndReason == "page_unload" {
+			interruptCount++
+		}
+	}
+
+	// 4. 获取视频文件路径
+	var records []models.ExamMonitorRecord
+	config.DB.Where("exam_id = ? AND user_id = ?", examID, userID).Find(&records)
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": gin.H{
+			"sessions":        sessions,
+			"events":          events,
+			"records":         records,
+			"totalDuration":   totalDuration,   // 总监控时长（毫秒）
+			"totalViolations": totalViolations, // 总违规次数
+			"interruptCount":  interruptCount,  // 中断次数（刷新/关闭页面）
+			"sessionCount":    len(sessions),   // 会话次数
+		},
+	})
+}
+
+// GetExamMonitorSummary 获取整个考试的监控汇总（管理员用）
+// GET /api/monitor/summary/:examId
+func GetExamMonitorSummary(c *gin.Context) {
+	examID := c.Param("examId")
+
+	// 获取所有参考学生的监控数据
+	type UserSummary struct {
+		UserID          uint   `json:"userId"`
+		Username        string `json:"username"`
+		SessionCount    int    `json:"sessionCount"`
+		TotalDuration   int64  `json:"totalDuration"`
+		ViolationCount  int    `json:"violationCount"`
+		InterruptCount  int    `json:"interruptCount"`
+		HasScreenRecord bool   `json:"hasScreenRecord"`
+		HasCameraRecord bool   `json:"hasCameraRecord"`
+	}
+
+	// 查询所有用户的会话汇总
+	var summaries []UserSummary
+	config.DB.Raw(`
+		SELECT 
+			s.user_id,
+			u.username,
+			COUNT(DISTINCT s.id) as session_count,
+			COALESCE(SUM(s.duration), 0) as total_duration,
+			COALESCE(SUM(s.violation_count), 0) as violation_count,
+			SUM(CASE WHEN s.end_reason = 'page_unload' THEN 1 ELSE 0 END) as interrupt_count,
+			MAX(CASE WHEN r.resource_type = 0 THEN 1 ELSE 0 END) as has_screen_record,
+			MAX(CASE WHEN r.resource_type = 1 THEN 1 ELSE 0 END) as has_camera_record
+		FROM exam_monitor_sessions s
+		LEFT JOIN users u ON s.user_id = u.id
+		LEFT JOIN exam_monitor_records r ON s.exam_id = r.exam_id AND s.user_id = r.user_id
+		WHERE s.exam_id = ?
+		GROUP BY s.user_id, u.username
+		ORDER BY violation_count DESC, interrupt_count DESC
+	`, examID).Scan(&summaries)
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": summaries,
 	})
 }

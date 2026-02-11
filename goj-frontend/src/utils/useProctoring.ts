@@ -22,6 +22,12 @@ export function useProctoring(examId: string) {
 
   // 违规计数
   const violationCount = ref(0)
+  
+  // 监控会话ID（每次初始化生成唯一ID）
+  let sessionId = ''
+  
+  // 监控开始时间
+  let monitorStartTime = 0
 
   /**
    * 检查考试是否开启监控
@@ -66,10 +72,14 @@ export function useProctoring(examId: string) {
   }
 
   /**
-   * 记录违规事件
+   * 记录监控事件（包括违规、中断、恢复等）
    */
-  const logEvent = async (eventType: string) => {
-    violationCount.value++
+  const logEvent = async (eventType: string, metadata: any = {}) => {
+    // 只有违规事件才增加计数
+    if (['screen_switch', 'window_blur', 'permission_revoked'].includes(eventType)) {
+      violationCount.value++
+    }
+    
     try {
       await fetch('/api/monitor/log-event', {
         method: 'POST',
@@ -79,8 +89,10 @@ export function useProctoring(examId: string) {
         },
         body: JSON.stringify({
           exam_id: examId,
+          session_id: sessionId,
           event_type: eventType,
           timestamp: Date.now(),
+          metadata: metadata,
         }),
       })
     } catch (err) {
@@ -250,12 +262,41 @@ export function useProctoring(examId: string) {
     screenRecorder = startRecorder(screenStream, 'screen')
     cameraRecorder = startRecorder(cameraStream, 'camera')
 
-    // 4. 绑定防作弊监听
+    // 4. 生成会话ID并记录监控开始
+    sessionId = `${examId}_${userStore.user?.id}_${Date.now()}`
+    monitorStartTime = Date.now()
+    await logEvent('monitor_start', {
+      session_id: sessionId,
+      start_time: monitorStartTime,
+    })
+    
+    // 5. 绑定防作弊监听
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleWindowBlur)
+    
+    // 6. 监听页面卸载（记录中断）
+    const handleBeforeUnload = () => {
+      // 使用 sendBeacon 确保请求在页面卸载时仍能发送
+      const eventData = {
+        exam_id: examId,
+        session_id: sessionId,
+        event_type: 'monitor_interrupt',
+        timestamp: Date.now(),
+        metadata: {
+          reason: 'page_unload',
+          duration: Date.now() - monitorStartTime,
+        },
+      }
+      
+      navigator.sendBeacon(
+        '/api/monitor/log-event',
+        JSON.stringify(eventData)
+      )
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
 
     isInitialized.value = true
-    console.log('[Proctor] Monitoring initialized successfully')
+    console.log('[Proctor] Monitoring initialized successfully, session:', sessionId)
     return true
   }
 
@@ -263,6 +304,13 @@ export function useProctoring(examId: string) {
    * 停止监控（交卷时调用）
    */
   const stopProctoring = async () => {
+    // 记录监控正常结束
+    const duration = Date.now() - monitorStartTime
+    await logEvent('monitor_stop', {
+      reason: 'normal_finish',
+      duration: duration,
+    })
+    
     // 停止录制器
     if (screenRecorder && screenRecorder.state !== 'inactive') {
       screenRecorder.stop()
@@ -287,14 +335,18 @@ export function useProctoring(examId: string) {
           Authorization: `Bearer ${userStore.token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ exam_id: examId }),
+        body: JSON.stringify({ 
+          exam_id: examId,
+          session_id: sessionId,
+          duration: duration,
+        }),
       })
     } catch (err) {
       console.warn('[Proctor] Failed to notify finish:', err)
     }
 
     isInitialized.value = false
-    console.log('[Proctor] Monitoring stopped')
+    console.log('[Proctor] Monitoring stopped, total duration:', duration, 'ms')
   }
 
   /**

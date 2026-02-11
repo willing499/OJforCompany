@@ -125,10 +125,12 @@ func SetupRoutes(r *gin.Engine) {
 		// protected.GET("/contests/:id/rank/export", controllers.ExportContestRank)
 
 		// 监控相关路由
-		protected.GET("/monitor/status/:examId", controllers.GetMonitorStatus)  // 获取监控状态
-		protected.POST("/monitor/upload-chunk", controllers.UploadMonitorChunk) // 上传视频分片
-		protected.POST("/monitor/log-event", controllers.LogMonitorEvent)       // 记录违规事件
-		protected.POST("/monitor/finish", controllers.FinishMonitorRecording)   // 结束录制
+		protected.GET("/monitor/status/:examId", controllers.GetMonitorStatus)             // 获取监控状态
+		protected.POST("/monitor/upload-chunk", controllers.UploadMonitorChunk)            // 上传视频分片
+		protected.POST("/monitor/log-event", controllers.LogMonitorEvent)                  // 记录监控事件（含违规、中断等）
+		protected.POST("/monitor/finish", controllers.FinishMonitorRecording)              // 结束录制
+		protected.GET("/monitor/review/:examId/:userId", controllers.GetUserMonitorReview) // 获取用户监控审核数据（管理员）
+		protected.GET("/monitor/summary/:examId", controllers.GetExamMonitorSummary)       // 获取考试监控汇总（管理员）
 
 		// [Disabled] 禁用 WebSocket 路由
 		// protected.GET("/ws", func(c *gin.Context) {

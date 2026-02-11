@@ -199,6 +199,11 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/admin/DevTools.vue'),
         meta: { requiresAdmin: true }
       },
+      {
+        path: 'monitor/review/:examId',
+        component: () => import('@/views/admin/monitor/MonitorReview.vue'),
+        meta: { requiresAdmin: true }
+      },
     ],
   },
   {

@@ -58,7 +58,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="360" fixed="right">
           <template #default="{ row }">
             <el-button-group>
               <el-button type="primary" size="small" @click="handleEdit(row)">
@@ -79,6 +79,14 @@
                 @click="$router.push(`/admin/contest/permissions/${row.id}`)"
               >
                 授权
+              </el-button>
+              <el-button 
+                type="warning" 
+                size="small" 
+                @click="$router.push(`/admin/monitor/review/${row.id}`)"
+                title="查看监控审核数据"
+              >
+                监控
               </el-button>
               <el-button type="danger" size="small" @click="handleDelete(row)">
                 删除

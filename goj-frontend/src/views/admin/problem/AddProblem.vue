@@ -297,6 +297,11 @@ const handleImageUpload = async (event: Event) => {
               />
             </el-select>
           </div>
+
+          <div class="form-group">
+            <el-input-number v-model="formData.score" :min="0" :max="1000" placeholder="题目分值" @change="saveDraft" />
+          </div>
+
           <div class="form-group">
             <el-input v-model="formData.source" placeholder="题目来源" @input="saveDraft" />
           </div>

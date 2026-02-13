@@ -32,8 +32,8 @@ import { http } from '@/utils/http'
 import type { WebsiteSettings } from '@/api/website'
 
 const settings = ref<WebsiteSettings>({
-  title: 'GO! Judge',
-  subtitle: '快速、智能的在线评测系统',
+  title: '全析智算笔试系统',
+  subtitle: '杭州全析智算科技有限公司',
   feature1: '<div class="feature-icon"><span class="icon-wrapper">📚</span></div><h3>丰富的题库</h3><p>包含各种难度的编程题目，从入门到进阶</p>',
   feature2: '<div class="feature-icon"><span class="icon-wrapper">🚀</span></div><h3>实时评测</h3><p>快速的代码执行和结果反馈</p>',
   feature3: '<div class="feature-icon"><span class="icon-wrapper">👥</span></div><h3>社区讨论</h3><p>与其他同学交流学习心得</p>',

@@ -1,16 +1,36 @@
 <template>
   <footer class="footer">
     <div class="footer-content">
-      <div class="footer-info">
-        <div class="footer-links">
-        <a href="/about">关于我们</a> |
-        <a :href="settings.github" target="_blank">GitHub</a> |
-        <a :href="'mailto:' + settings.email">联系我们</a>
+      <div class="footer-top">
+        <div class="brand-info">
+          <img src="/images/logo/GOJ_LOGO.png" alt="Logo" class="footer-logo">
+          <div class="brand-text">
+            <h3>{{ settings.title }}</h3>
+            <p>{{ settings.subtitle }}</p>
+          </div>
+        </div>
+        <div class="footer-nav">
+          <div class="nav-group">
+            <h4>平台</h4>
+            <router-link to="/problems">题目列表</router-link>
+            <router-link to="/contests">比赛中心</router-link>
+            <router-link to="/rank">排名榜</router-link>
+          </div>
+          <div class="nav-group">
+            <h4>支持</h4>
+            <router-link to="/about">关于我们</router-link>
+            <a :href="'mailto:' + settings.email">联系我们</a>
+            <a :href="settings.github" target="_blank">GitHub</a>
+          </div>
+        </div>
       </div>
-        <p>Copyright ©{{ new Date().getFullYear() }}, {{ settings.title }}</p>
-        <p v-if="settings.icp">
+      <div class="footer-bottom">
+        <div class="copyright">
+          <p>Copyright © {{ new Date().getFullYear() }} {{ settings.subtitle }} & {{ settings.github.split('/').pop() }}. All rights reserved.</p>
+        </div>
+        <div class="legal" v-if="settings.icp">
           <a :href="settings.icpLink" target="_blank">{{ settings.icp }}</a>
-        </p>
+        </div>
       </div>
     </div>
   </footer>
@@ -19,110 +39,126 @@
 <style scoped>
 .footer {
   width: 100%;
-  background: var(--nav-bg-dark);
-  backdrop-filter: blur(10px);
-  padding: 1.5rem;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.2));
+  background-color: var(--nav-bg-dark);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 3rem 1.5rem 1.5rem;
   margin-top: auto;
+  color: var(--text-light);
 }
 
 .footer-content {
   max-width: 1200px;
   margin: 0 auto;
+}
+
+.footer-top {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  align-items: center;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 3rem;
+  gap: 2rem;
 }
 
-.footer-left {
-  text-align: center;
-  margin-bottom: 0.5rem;
-}
-
-.logo-section {
+.brand-info {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 1.5rem;
 }
 
-.goj-logo {
-  height: 2em;
-  opacity: 0.9;
-  transition: opacity 0.2s;
+.footer-logo {
+  height: 50px;
+  width: auto;
+  filter: drop-shadow(0 0 8px rgba(var(--primary-color-rgb), 0.3));
 }
 
-.goj-logo:hover {
-  opacity: 1;
-}
-
-.logo-section p {
+.brand-text h3 {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-light);
-  opacity: 0.8;
-  max-width: 600px;
-  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 600;
+  background: linear-gradient(120deg, var(--primary-color), #00d2ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.footer-links {
-  text-align: center;
+.brand-text p {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.6;
+}
+
+.footer-nav {
+  display: flex;
+  gap: 4rem;
+}
+
+.nav-group h4 {
+  margin: 0 0 1.2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.nav-group a {
+  display: block;
   color: var(--text-light);
+  text-decoration: none;
+  font-size: 0.9rem;
+  margin-bottom: 0.8rem;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+}
+
+.nav-group a:hover {
+  opacity: 1;
+  color: var(--primary-color);
+  transform: translateX(4px);
+}
+
+.footer-bottom {
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
   opacity: 0.5;
-  font-size: 0.8rem;
 }
 
-.footer-links a {
-  color: var(--text-light);
-  text-decoration: none;
-  padding: 0 0.5rem;
-  transition: color 0.2s, opacity 0.2s;
-  opacity: 0.8;
-}
-
-.footer-links a:hover {
-  color: var(--primary-color);
-  opacity: 1;
-}
-
-.footer-info {
-  text-align: center;
-  color: var(--text-light);
-  opacity: 0.8;
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.footer-info p {
+.footer-bottom p {
   margin: 0;
 }
 
-.footer-info a {
-  color: var(--text-light);
+.legal a {
+  color: inherit;
   text-decoration: none;
-  transition: color 0.2s, opacity 0.2s;
-  opacity: 0.7;
 }
 
-.footer-info a:hover {
-  color: var(--primary-color);
-  opacity: 1;
+.legal a:hover {
+  text-decoration: underline;
 }
 
 @media (max-width: 768px) {
   .footer {
-    padding: 1rem;
+    padding: 2rem 1rem 1.5rem;
   }
 
-  .footer-links {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem;
+  .footer-top {
+    flex-direction: column;
+    gap: 2.5rem;
+    margin-bottom: 2rem;
   }
 
-  .logo-section p {
-    padding: 0 1rem;
+  .footer-nav {
+    gap: 2rem;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+    gap: 1rem;
   }
 }
 </style>
@@ -133,13 +169,13 @@ import { http } from '@/utils/http'
 import type { WebsiteSettings } from '@/api/website'
 
 const settings = ref<WebsiteSettings>({
-  title: 'GO! Judge',
-  subtitle: '快速、智能的在线评测系统',
+  title: '全析智算笔试系统',
+  subtitle: '杭州全析智算科技有限公司',
   icp: '',
   icpLink: '',
-  about: 'GOJ是一个高性能在线评测的平台，致力于提供快速、稳定的评测服务。',
-  email: 'support@example.com',
-  github: 'https://github.com/yourusername',
+  about: '提供考试评测服务。',
+  email: '2608789424@qq.com',
+  github: 'https://github.com/langXzym',
   feature1: '',
   feature2: '',
   feature3: ''

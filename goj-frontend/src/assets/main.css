@@ -110,3 +110,13 @@ button {
     filter: drop-shadow(0 0 12px rgba(255, 77, 79, 0.6));
   }
 }
+
+/* Element Plus Message 提示框偏移，避免挡住导航栏 */
+.el-message {
+  margin-top: 70px !important;
+}
+
+/* Element Plus Notification 通知框偏移 */
+.el-notification {
+  margin-top: 70px !important;
+}

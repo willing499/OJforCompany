@@ -119,7 +119,14 @@
                 <span v-else>事件日志</span>
               </template>
             </el-table-column>
-            <el-table-column prop="filePath" label="文件路径" />
+            <el-table-column prop="filePath" label="文件路径">
+              <template #default="{ row }">
+                <a v-if="row.filePath" href="javascript:void(0)" @click="downloadFile(row.filePath)" class="file-link">
+                  {{ row.filePath }}
+                </a>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
                 <el-tag v-if="row.status === 0" type="warning">录制中</el-tag>
@@ -172,7 +179,9 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { monitorApi } from '@/api/monitor'
 import type { UserMonitorSummary, UserMonitorDetail } from '@/api/monitor'
+import { useUserStore } from '@/stores/modules/user'
 
+const userStore = useUserStore()
 const route = useRoute()
 const examId = ref(route.params.examId as string)
 
@@ -224,6 +233,35 @@ const viewUserDetail = async (userId: number) => {
   } catch (err: any) {
     console.error('[MonitorReview] Fetch detail error:', err)
     ElMessage.error('获取用户详情失败: ' + (err.message || err))
+  }
+}
+
+const downloadFile = async (filePath: string) => {
+  try {
+    const response = await fetch(`/api/admin/monitor/file?path=${encodeURIComponent(filePath)}`, {
+      headers: {
+        Authorization: `Bearer ${userStore.token}`,
+      },
+    })
+    
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('未授权，请重新登录')
+      if (response.status === 403) throw new Error('权限不足')
+      if (response.status === 404) throw new Error('文件不存在')
+      throw new Error('下载失败')
+    }
+
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filePath.split('/').pop() || 'download'
+    document.body.appendChild(a)
+    a.click()
+    window.URL.revokeObjectURL(url)
+    document.body.removeChild(a)
+  } catch (err: any) {
+    ElMessage.error(err.message || '下载失败')
   }
 }
 
@@ -307,6 +345,15 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.file-link {
+  color: #409eff;
+  text-decoration: none;
+}
+
+.file-link:hover {
+  text-decoration: underline;
 }
 
 pre {

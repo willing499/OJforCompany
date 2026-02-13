@@ -2,7 +2,7 @@
   <div class="dashboard">
     <div class="welcome-panel">
       <div class="welcome-content">
-        <img src="/images/logo/GOJ_LOGO.svg" alt="logo" class="logo" />
+        <!-- <img src="/images/logo/GOJ_LOGO.svg" alt="logo" class="logo" /> -->
         <h1 class="welcome-title">欢迎你，{{ username }}</h1>
         <div class="current-time">
           {{ currentTime }}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/KrisLiu16/OnlineJudge-GOJ/goj-backend/pkg/config"
@@ -403,4 +404,44 @@ func GetExamMonitorSummary(c *gin.Context) {
 		"code": 200,
 		"data": summaries,
 	})
+}
+
+// DownloadMonitorFile 下载监控文件（管理员用）
+// GET /api/admin/monitor/file?path=xxx
+func DownloadMonitorFile(c *gin.Context) {
+	filePath := c.Query("path")
+	if filePath == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "缺少文件路径"})
+		return
+	}
+
+	// 安全检查：防止目录遍历漏洞
+	// 确保路径以指定的 monitorDataDir 开头且不包含 ..
+	absPath, err := filepath.Abs(filePath)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "非法路径"})
+		return
+	}
+
+	cwd, _ := os.Getwd()
+	monitorAbsDir := filepath.Join(cwd, monitorDataDir)
+
+	// 检查 absPath 是否在 monitorAbsDir 下
+	rel, err := filepath.Rel(monitorAbsDir, absPath)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权访问此文件"})
+		return
+	}
+
+	// 检查文件是否存在
+	if _, err := os.Stat(absPath); os.IsNotExist(err) {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "文件不存在"})
+		return
+	}
+
+	// 设置下载文件名
+	fileName := filepath.Base(absPath)
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
+	c.Header("Content-Type", "application/octet-stream")
+	c.File(absPath)
 }

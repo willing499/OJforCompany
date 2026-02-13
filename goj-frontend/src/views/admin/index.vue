@@ -4,7 +4,7 @@
     <div class="sidebar">
       <div class="logo">
         <el-icon><Monitor /></el-icon>
-        <span>GOJ Admin</span>
+        <span>管理后台</span>
       </div>
 
       <el-menu
@@ -173,7 +173,7 @@ const handleSystemRestore = async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: bold;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.2);

@@ -21,11 +21,12 @@ const routes: Array<RouteRecordRaw> = [
     name: 'sign-in',
     component: () => import('@/views/auth/SignInView.vue'),
   },
-  {
-    path: '/sign-up',
-    name: 'sign-up',
-    component: () => import('@/views/auth/SignUpView.vue'),
-  },
+  // [Disabled] 禁用注册功能
+  // {
+  //   path: '/sign-up',
+  //   name: 'sign-up',
+  //   component: () => import('@/views/auth/SignUpView.vue'),
+  // },
   // [Disabled] 禁用题库相关路由
   // {
   //   path: '/problems',

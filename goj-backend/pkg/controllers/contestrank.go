@@ -957,12 +957,13 @@ func GetContestScores(c *gin.Context) {
 	}
 
 	// 2. 获取所有参赛用户及其成绩
+	// 使用指针类型处理可能的 NULL 值 (特别是 Left Join 时用户可能不存在，或者 SubmitTime 可能为空)
 	var contestUsers []struct {
-		UserID     uint      `json:"userId"`
-		Username   string    `json:"username"`
-		Score      int       `json:"score"`
-		Status     string    `json:"status"`
-		SubmitTime time.Time `json:"submitTime"`
+		UserID     uint       `json:"userId"`
+		Username   *string    `json:"username"`
+		Score      int        `json:"score"`
+		Status     string     `json:"status"`
+		SubmitTime *time.Time `json:"submitTime"`
 	}
 
 	err := config.DB.Table("contest_users").
@@ -973,6 +974,8 @@ func GetContestScores(c *gin.Context) {
 		Find(&contestUsers).Error
 
 	if err != nil {
+		// Log the error for debugging
+		// log.Printf("Error fetching contest scores: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    500,
 			"message": "获取成绩列表失败",
@@ -982,20 +985,25 @@ func GetContestScores(c *gin.Context) {
 
 	// 3. 构造返回数据
 	type ScoreItem struct {
-		Rank       int       `json:"rank"`
-		UserID     uint      `json:"userId"`
-		Username   string    `json:"username"`
-		Score      int       `json:"score"`
-		TotalScore int       `json:"totalScore"`
-		SubmitTime time.Time `json:"submitTime"`
+		Rank       int        `json:"rank"`
+		UserID     uint       `json:"userId"`
+		Username   string     `json:"username"`
+		Score      int        `json:"score"`
+		TotalScore int        `json:"totalScore"`
+		SubmitTime *time.Time `json:"submitTime"`
 	}
 
-	var scores []ScoreItem
+	var scores []ScoreItem = make([]ScoreItem, 0) // 初始化为空切片，避免 json null
 	for i, cu := range contestUsers {
+		username := "Unknown"
+		if cu.Username != nil {
+			username = *cu.Username
+		}
+
 		scores = append(scores, ScoreItem{
 			Rank:       i + 1,
 			UserID:     cu.UserID,
-			Username:   cu.Username,
+			Username:   username,
 			Score:      cu.Score,
 			TotalScore: contest.TotalScore,
 			SubmitTime: cu.SubmitTime,
@@ -1005,10 +1013,11 @@ func GetContestScores(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
 		"data": map[string]interface{}{
-			"contestId":   contest.ID,
-			"contestName": contest.Title,
-			"totalScore":  contest.TotalScore,
-			"scores":      scores,
+			"contestId":     contest.ID,
+			"contestName":   contest.Title,
+			"totalScore":    contest.TotalScore,
+			"enableMonitor": contest.EnableMonitor,
+			"scores":        scores,
 		},
 	})
 }

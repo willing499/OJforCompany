@@ -113,8 +113,12 @@ const resetForm = () => {
   localStorage.removeItem('problemDraft')
 }
 
-const handleSuccess = () => {
-  router.push('/admin/problem/manage')
+const handleSuccess = (problemId?: string) => {
+  if (problemId) {
+    router.push(`/admin/problem/data/${problemId}`)
+  } else {
+    router.push('/admin/problem/manage')
+  }
 }
 
 const save = async () => {
@@ -139,9 +143,10 @@ const save = async () => {
       throw new Error(error.message || '添加失败')
     }
 
+    const data = await response.json()
     ElMessage.success('添加成功')
     resetForm()
-    handleSuccess()
+    handleSuccess(data.data?.id)
   } catch (error) {
     console.error('添加失败:', error)
     ElMessage.error(error instanceof Error ? error.message : '添加失败，请重试')

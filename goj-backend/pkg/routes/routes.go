@@ -132,6 +132,7 @@ func SetupRoutes(r *gin.Engine) {
 		protected.POST("/monitor/finish", controllers.FinishMonitorRecording)                                          // 结束录制
 		protected.GET("/monitor/review/:examId/:userId", middleware.AdminRequired(), controllers.GetUserMonitorReview) // [Admin Only] 获取用户监控审核数据
 		protected.GET("/monitor/summary/:examId", middleware.AdminRequired(), controllers.GetExamMonitorSummary)       // [Admin Only] 获取考试监控汇总
+		protected.GET("/admin/monitor/file", middleware.AdminRequired(), controllers.DownloadMonitorFile)              // [Admin Only] 下载监控文件
 
 		// [Disabled] 禁用 WebSocket 路由
 		// protected.GET("/ws", func(c *gin.Context) {

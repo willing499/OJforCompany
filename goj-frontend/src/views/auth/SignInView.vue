@@ -145,10 +145,11 @@ const handleLogin = async () => {
         </button>
       </form>
 
-      <div class="sign-up-link">
+      <!-- [Disabled] 禁用注册链接 -->
+      <!-- <div class="sign-up-link">
         还没有账号？
         <router-link to="/sign-up" class="highlight-link">立即注册</router-link>
-      </div>
+      </div> -->
     </div>
   </div>
 </template>

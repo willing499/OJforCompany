@@ -46,6 +46,9 @@ func SetupAdminRoutes(router *gin.Engine) {
 
 		// 用户管理
 		admin.GET("/users", controllers.GetUsers)
+		admin.GET("/users/:id/submissions", controllers.GetAdminUserSubmissions)
+		admin.GET("/users/:id/submissions/:kind/:submissionId", controllers.GetAdminUserSubmissionDetail)
+		admin.GET("/users/:id", controllers.GetAdminUserDetail)
 		admin.PUT("/users/:id/role", controllers.SetUserRole)
 		admin.DELETE("/users/:id", controllers.DeleteUser)
 		admin.POST("/users/batch-create", controllers.BatchCreateUsers)

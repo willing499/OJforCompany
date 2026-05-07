@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"time"
 
@@ -242,6 +243,281 @@ func GetUsers(c *gin.Context) {
 		"data": gin.H{
 			"users": users,
 			"total": total,
+		},
+	})
+}
+
+// GetAdminUserDetail 获取管理端用户详情
+func GetAdminUserDetail(c *gin.Context) {
+	userID := c.Param("id")
+
+	var user models.User
+	if err := config.DB.Select("id, username, email, avatar, bio, role, submissions, accepted_problems, rating, created_at, updated_at").
+		First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    404,
+			"message": "用户不存在",
+			"data":    nil,
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "获取成功",
+		"data": gin.H{
+			"id":               user.ID,
+			"username":         user.Username,
+			"email":            user.Email,
+			"avatar":           user.Avatar,
+			"bio":              user.Bio,
+			"role":             user.Role,
+			"submissions":      user.Submissions,
+			"acceptedProblems": user.AcceptedProblems,
+			"rating":           user.Rating,
+			"createdAt":        user.CreatedAt,
+			"updatedAt":        user.UpdatedAt,
+		},
+	})
+}
+
+// GetAdminUserSubmissions 获取管理端用户提交/答题记录
+func GetAdminUserSubmissions(c *gin.Context) {
+	userID := c.Param("id")
+
+	var user models.User
+	if err := config.DB.Select("id").First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "用户不存在", "data": nil})
+		return
+	}
+
+	type AdminUserSubmissionItem struct {
+		ID            string     `json:"id"`
+		Kind          string     `json:"kind"`
+		RawID         uint       `json:"rawId"`
+		ProblemID     string     `json:"problemId"`
+		ProblemTitle  string     `json:"problemTitle"`
+		QuestionType  string     `json:"questionType"`
+		Status        string     `json:"status"`
+		Score         int        `json:"score"`
+		Passed        *bool      `json:"passed"`
+		SubmittedAt   time.Time  `json:"submittedAt"`
+		SubmittedUnix int64      `json:"submittedUnix"`
+		ContestID     string     `json:"contestId,omitempty"`
+	}
+
+	var programSubs []struct {
+		models.Submission
+		ProblemTitle string `json:"problemTitle"`
+		QuestionType string `json:"questionType"`
+	}
+	if err := config.DB.Model(&models.Submission{}).
+		Select("submissions.*, problems.title as problem_title, problems.question_type as question_type").
+		Joins("LEFT JOIN problems ON submissions.problem_id = problems.id").
+		Where("submissions.user_id = ?", user.ID).
+		Order("submissions.created_at DESC").
+		Find(&programSubs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "获取编程题提交记录失败", "data": nil})
+		return
+	}
+
+	var examAnswers []struct {
+		models.UserExamAnswer
+		ProblemTitle string `json:"problemTitle"`
+		QuestionType string `json:"questionType"`
+	}
+	if err := config.DB.Model(&models.UserExamAnswer{}).
+		Select("user_exam_answers.*, problems.title as problem_title, exam_questions.question_type as question_type").
+		Joins("LEFT JOIN problems ON user_exam_answers.problem_id = problems.id").
+		Joins("LEFT JOIN exam_questions ON user_exam_answers.problem_id = exam_questions.problem_id").
+		Where("user_exam_answers.user_id = ?", user.ID).
+		Order("user_exam_answers.submit_time DESC").
+		Find(&examAnswers).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "获取考试答题记录失败", "data": nil})
+		return
+	}
+
+	items := make([]AdminUserSubmissionItem, 0, len(programSubs)+len(examAnswers))
+	for _, sub := range programSubs {
+		passed := sub.Status == "Accepted"
+		items = append(items, AdminUserSubmissionItem{
+			ID:           "program-" + strconv.FormatUint(uint64(sub.ID), 10),
+			Kind:         "program",
+			RawID:        sub.ID,
+			ProblemID:    sub.ProblemID,
+			ProblemTitle: sub.ProblemTitle,
+			QuestionType: "PROGRAM",
+			Status:       sub.Status,
+			Passed:       &passed,
+			SubmittedAt:  sub.SubmitTime,
+			ContestID:    sub.ContestID,
+		})
+	}
+
+	for _, ans := range examAnswers {
+		status := "未判题"
+		if ans.IsCorrect != nil {
+			if *ans.IsCorrect {
+				status = "正确"
+			} else {
+				status = "错误"
+			}
+		}
+		submittedAt := time.Unix(ans.SubmitTime, 0)
+		items = append(items, AdminUserSubmissionItem{
+			ID:            "exam-" + strconv.FormatUint(uint64(ans.ID), 10),
+			Kind:          "exam",
+			RawID:         ans.ID,
+			ProblemID:     ans.ProblemID,
+			ProblemTitle:  ans.ProblemTitle,
+			QuestionType:  ans.QuestionType,
+			Status:        status,
+			Score:         ans.Score,
+			Passed:        ans.IsCorrect,
+			SubmittedAt:   submittedAt,
+			SubmittedUnix: ans.SubmitTime,
+			ContestID:     strconv.FormatUint(uint64(ans.ExamID), 10),
+		})
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].SubmittedAt.After(items[j].SubmittedAt)
+	})
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "获取成功",
+		"data": gin.H{
+			"submissions": items,
+			"total":       len(items),
+		},
+	})
+}
+
+// GetAdminUserSubmissionDetail 获取管理端用户单条提交/答题详情
+func GetAdminUserSubmissionDetail(c *gin.Context) {
+	userID := c.Param("id")
+	kind := c.Param("kind")
+	submissionID := c.Param("submissionId")
+
+	var user models.User
+	if err := config.DB.Select("id").First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "用户不存在", "data": nil})
+		return
+	}
+
+	if kind == "program" {
+		var submission struct {
+			models.Submission
+			ProblemTitle string `json:"problemTitle"`
+			QuestionType string `json:"questionType"`
+		}
+		if err := config.DB.Model(&models.Submission{}).
+			Select("submissions.*, problems.title as problem_title, problems.question_type as question_type").
+			Joins("LEFT JOIN problems ON submissions.problem_id = problems.id").
+			Where("submissions.id = ? AND submissions.user_id = ?", submissionID, user.ID).
+			First(&submission).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "提交记录不存在", "data": nil})
+			return
+		}
+
+		response := gin.H{
+			"id":            submission.ID,
+			"kind":          "program",
+			"problemId":     submission.ProblemID,
+			"problemTitle":  submission.ProblemTitle,
+			"questionType":  "PROGRAM",
+			"userAnswer":    submission.Code,
+			"correctAnswer": "",
+			"status":        submission.Status,
+			"score":         0,
+			"passed":        submission.Status == "Accepted",
+			"submittedAt":   submission.SubmitTime,
+			"language":      submission.Language,
+			"code":          submission.Code,
+			"timeUsed":      submission.TimeUsed,
+			"memoryUsed":    submission.MemoryUsed,
+			"errorInfo":     submission.ErrorInfo,
+			"testcases":     []gin.H{},
+		}
+
+		if submission.TestCaseResults != "" {
+			var results []map[string]interface{}
+			if err := json.Unmarshal([]byte(submission.TestCaseResults), &results); err == nil {
+				response["testcases"] = results
+			}
+		} else if len(submission.TestcasesStatus) > 0 {
+			testcases := make([]gin.H, len(submission.TestcasesStatus))
+			for i, status := range submission.TestcasesStatus {
+				tc := gin.H{"id": i + 1, "status": status}
+				if i < len(submission.TestcasesInfo) {
+					tc["info"] = submission.TestcasesInfo[i]
+				}
+				testcases[i] = tc
+			}
+			response["testcases"] = testcases
+		}
+
+		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "获取成功", "data": response})
+		return
+	}
+
+	if kind != "exam" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "提交类型错误", "data": nil})
+		return
+	}
+
+	var answer models.UserExamAnswer
+	if err := config.DB.Where("id = ? AND user_id = ?", submissionID, user.ID).First(&answer).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "答题记录不存在", "data": nil})
+		return
+	}
+
+	var problem models.Problem
+	if err := config.DB.First(&problem, "id = ?", answer.ProblemID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "题目不存在", "data": nil})
+		return
+	}
+
+	var examQuestion models.ExamQuestion
+	if err := config.DB.Where("problem_id = ?", answer.ProblemID).First(&examQuestion).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "题目详情不存在", "data": nil})
+		return
+	}
+
+	correctAnswer := ""
+	if examQuestion.QuestionType == models.QuestionTypeChoice && examQuestion.ChoiceDetail != nil {
+		correctAnswer = examQuestion.ChoiceDetail.CorrectAnswer
+	} else if examQuestion.QuestionType == models.QuestionTypeBlank && examQuestion.BlankDetail != nil {
+		correctBytes, _ := json.Marshal(examQuestion.BlankDetail.CorrectAnswers)
+		correctAnswer = string(correctBytes)
+	}
+
+	status := "未判题"
+	if answer.IsCorrect != nil {
+		if *answer.IsCorrect {
+			status = "正确"
+		} else {
+			status = "错误"
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "获取成功",
+		"data": gin.H{
+			"id":            answer.ID,
+			"kind":          "exam",
+			"problemId":     answer.ProblemID,
+			"problemTitle":  problem.Title,
+			"questionType":  examQuestion.QuestionType,
+			"userAnswer":    answer.UserAnswer,
+			"correctAnswer": correctAnswer,
+			"status":        status,
+			"score":         answer.Score,
+			"passed":        answer.IsCorrect,
+			"submittedAt":   time.Unix(answer.SubmitTime, 0),
+			"submittedUnix": answer.SubmitTime,
 		},
 	})
 }

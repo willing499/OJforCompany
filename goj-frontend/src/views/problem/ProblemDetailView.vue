@@ -557,13 +557,15 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   overflow: hidden; /* 防止整个页面滚动 */
+  background: var(--slate-50);
+  color: var(--text-dark);
 }
 
 .problem-description {
   height: 100%;
   overflow-y: auto; /* 只允许左侧内容滚动 */
   padding: 2rem;
-  background: var(--bg-color);
+  background: #ffffff;
 }
 
 .title-row {
@@ -599,6 +601,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 1.5rem;
   font-weight: bold;
+  color: var(--text-dark);
 }
 
 .title-actions {
@@ -609,14 +612,16 @@ onUnmounted(() => {
 .action-btn {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  background: #ffffff;
+  color: var(--text-dark);
+  border: 1px solid var(--slate-200);
   text-decoration: none;
   transition: all 0.2s;
 }
 
 .action-btn:hover {
   background: var(--primary-color);
+  border-color: var(--primary-color);
   color: white;
 }
 
@@ -649,7 +654,7 @@ onUnmounted(() => {
 .resizer {
   width: 4px;
   height: 100%;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-200);
   cursor: col-resize;
   transition: background 0.2s;
 }
@@ -669,7 +674,7 @@ onUnmounted(() => {
 .problem-header {
   margin-bottom: 2rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--slate-200);
 }
 
 .problem-meta {
@@ -677,7 +682,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-top: 1rem;
-  color: var(--text-light);
+  color: var(--text-secondary);
 }
 
 .meta-left,
@@ -690,7 +695,8 @@ onUnmounted(() => {
 .meta-right .stats {
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
+  color: var(--text-dark);
   font-size: 0.9rem;
 }
 
@@ -704,7 +710,7 @@ onUnmounted(() => {
 .difficulty-progress {
   width: 60px;
   height: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--slate-200);
   border-radius: 3px;
   overflow: hidden;
   position: relative;
@@ -718,7 +724,7 @@ onUnmounted(() => {
 
 .difficulty-text {
   font-size: 0.85rem;
-  color: var(--text-light);
+  color: var(--text-secondary);
   white-space: nowrap;
   min-width: 32px;
 }
@@ -735,7 +741,8 @@ onUnmounted(() => {
   display: flex;
   gap: 2rem;
   padding: 1rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
 }
 
@@ -745,22 +752,29 @@ onUnmounted(() => {
 }
 
 .info-item .label {
-  color: var(--text-light);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.info-item .value {
+  color: var(--text-dark);
+  font-weight: 500;
 }
 
 .editor-header {
   padding: 1rem;
   display: flex;
   gap: 1rem;
-  background: rgba(0, 0, 0, 0.3);
+  background: #f8fafc;
+  border-bottom: 1px solid var(--slate-200);
 }
 
 .language-select {
   padding: 0.5rem 1rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3); /* 修改背景为透明 */
-  border: 1px solid rgba(255, 255, 255, 0.2); /* 边框颜色可以根据实际需求调整 */
-  color: var(--text-light);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  color: var(--text-dark);
 }
 
 .submit-btn {

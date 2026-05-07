@@ -22,7 +22,7 @@
 
         <el-table-column prop="Username" label="用户名" min-width="120">
           <template #default="{ row }">
-            <router-link :to="`/user/${row.ID}`" class="user-link">
+            <router-link :to="`/admin/users/${row.ID}`" class="user-link">
               {{ row.Username }}
             </router-link>
           </template>
@@ -443,6 +443,7 @@ onMounted(() => {
 }
 .manage-users {
   padding: 20px;
+  color: var(--c950);
 }
 
 .users-header {
@@ -460,6 +461,15 @@ onMounted(() => {
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
   margin-bottom: 20px;
   overflow-x: auto;
+}
+
+.users-list :deep(.el-table) {
+  --el-table-text-color: #334155;
+  --el-table-header-text-color: var(--c950);
+  --el-table-header-bg-color: var(--slate-50);
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-row-hover-bg-color: var(--c50);
+  color: #334155;
 }
 
 .user-link {
@@ -491,8 +501,8 @@ onMounted(() => {
 .page-size-select {
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   color: var(--c950);
   cursor: pointer;
 }
@@ -510,8 +520,8 @@ onMounted(() => {
 
 .page-btn {
   padding: 0.5rem 1rem;
-  border: none;
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
   color: var(--c950);
   border-radius: 4px;
   cursor: pointer;
@@ -535,19 +545,23 @@ onMounted(() => {
 
 /* Element Plus 表格样式覆盖 */
 :deep(.el-table) {
-  background: transparent !important;
-}
-
-:deep(.el-table tr) {
-  background: transparent !important;
-}
-
-:deep(.el-table th) {
   background: #ffffff !important;
 }
 
+:deep(.el-table tr) {
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+
+:deep(.el-table th) {
+  background: var(--slate-50) !important;
+  color: var(--c950) !important;
+  font-weight: 700;
+}
+
 :deep(.el-table td) {
-  background: transparent !important;
+  background: #ffffff !important;
+  color: #334155 !important;
 }
 
 /* 标签样式 */
@@ -601,19 +615,19 @@ onMounted(() => {
 /* 确保固定列的背景色正确 */
 :deep(.el-table__fixed-right) {
   height: 100% !important;
-  background: transparent !important;
-}
-
-:deep(.el-table__fixed-right-patch) {
-  background: transparent !important;
-}
-
-:deep(.el-table__fixed-right .el-table__fixed-header-wrapper) {
   background: #ffffff !important;
 }
 
+:deep(.el-table__fixed-right-patch) {
+  background: var(--slate-50) !important;
+}
+
+:deep(.el-table__fixed-right .el-table__fixed-header-wrapper) {
+  background: var(--slate-50) !important;
+}
+
 :deep(.el-table__fixed-right .el-table__fixed-body-wrapper) {
-  background: transparent !important;
+  background: #ffffff !important;
 }
 
 /* 添加时间和人数文本样式 */

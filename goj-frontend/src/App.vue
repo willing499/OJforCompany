@@ -272,6 +272,7 @@ export default defineComponent({
     --slate-200: #E2E8F0;
     --slate-300: #CBD5E1; /* 滚动条颜色 */
     --slate-900: #0F172A;
+    --primary-color-rgb: 2, 132, 199;
 
   /* [主色调] Keybase Green: 核心品牌色，用于主要按钮、选中状态和重要强调 */
   /* 对应 UI: 登录/注册按钮背景、导航栏链接悬停、Switch 开关激活状态 */
@@ -296,6 +297,8 @@ export default defineComponent({
   /* 对应 UI: 浅色模式下的正文、代码块文本 */
   /* --text-dark: #2c3e50; */
   --text-dark: #082f49;
+  --text-primary: #082f49;
+  --text-secondary: #475569;
 
   /* [灰色文字] 次要文本颜色 */
   /* 对应 UI: 辅助说明、未选中状态、Placeholders */

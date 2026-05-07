@@ -45,7 +45,7 @@
 
         <el-table-column prop="title" label="标题" min-width="200">
           <template #default="{ row }">
-            <router-link :to="`/problem/${row.id}`" class="problem-link" :title="row.title">
+            <router-link :to="`/admin/problem/detail/${row.id}`" class="problem-link" :title="row.title">
               {{ getTruncatedTitle(row.title) }}
             </router-link>
           </template>
@@ -300,6 +300,7 @@ onMounted(() => {
 <style scoped>
 .manage-problems {
   padding: 20px;
+  color: var(--c950);
 }
 
 .problems-header {
@@ -344,6 +345,15 @@ onMounted(() => {
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
+.problems-list :deep(.el-table) {
+  --el-table-text-color: #334155;
+  --el-table-header-text-color: var(--c950);
+  --el-table-header-bg-color: var(--slate-50);
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-row-hover-bg-color: var(--c50);
+  color: #334155;
+}
+
 .problem-link {
   color: var(--el-color-primary);
   text-decoration: none;
@@ -372,8 +382,8 @@ onMounted(() => {
 .page-size-select {
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   color: var(--c950);
   cursor: pointer;
 }
@@ -385,19 +395,23 @@ onMounted(() => {
 }
 
 :deep(.el-table) {
-  background: transparent !important;
-}
-
-:deep(.el-table tr) {
-  background: transparent !important;
-}
-
-:deep(.el-table th) {
   background: #ffffff !important;
 }
 
+:deep(.el-table tr) {
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+
+:deep(.el-table th) {
+  background: var(--slate-50) !important;
+  color: var(--c950) !important;
+  font-weight: 700;
+}
+
 :deep(.el-table td) {
-  background: transparent !important;
+  background: #ffffff !important;
+  color: #334155 !important;
 }
 
 /* 添加题号样式 */
@@ -414,8 +428,8 @@ onMounted(() => {
 
 .page-btn {
   padding: 0.5rem 1rem;
-  border: none;
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
   color: var(--c950);
   border-radius: 4px;
   cursor: pointer;

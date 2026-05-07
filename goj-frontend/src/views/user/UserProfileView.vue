@@ -425,15 +425,17 @@ const paginatedSubmissions = computed(() => {
   margin: 2rem auto;
   padding: 0 1rem;
   margin-top: 5rem; /* 为顶部导航栏留出空间 */
+  color: var(--c950);
 }
 
 .profile-header {
   display: flex;
   gap: 2rem;
   padding: 2rem;
-  background: var(--nav-bg-dark);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
-  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .avatar-section {
@@ -486,11 +488,11 @@ const paginatedSubmissions = computed(() => {
 
 .user-info h2 {
   margin: 0;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .bio {
-  color: var(--text-gray);
+  color: var(--text-secondary);
   margin: 1rem 0;
 }
 
@@ -512,7 +514,7 @@ const paginatedSubmissions = computed(() => {
 }
 
 .label {
-  color: var(--text-gray);
+  color: var(--text-secondary);
   font-size: 0.9rem;
 }
 
@@ -520,14 +522,14 @@ const paginatedSubmissions = computed(() => {
   margin: 2rem 0;
   display: flex;
   gap: 1rem;
-  border-bottom: 1px solid var(--nav-bg-light);
+  border-bottom: 1px solid var(--slate-200);
 }
 
 .tab-btn {
   padding: 0.5rem 1rem;
   background: none;
   border: none;
-  color: var(--text-light);
+  color: var(--text-secondary);
   cursor: pointer;
   position: relative;
   transition: color 0.3s;
@@ -554,9 +556,10 @@ const paginatedSubmissions = computed(() => {
 .tab-content {
   min-height: 300px;
   padding: 1rem;
-  background: var(--nav-bg-dark);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
   border-radius: 8px;
-  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 @media (max-width: 768px) {
@@ -590,11 +593,11 @@ const paginatedSubmissions = computed(() => {
   align-items: center;
   justify-content: center;
   padding: 3rem;
-  color: var(--text-gray);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  background: var(--slate-50);
   border-radius: 8px;
   backdrop-filter: blur(4px);
-  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border: 1px dashed var(--slate-300);
 }
 
 .lock-icon {
@@ -631,16 +634,31 @@ const paginatedSubmissions = computed(() => {
 .submission-table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--bg-secondary);
+  background: #ffffff;
   border-radius: 8px;
   overflow: hidden;
+  color: var(--text-dark);
 }
 
 .submission-table th,
 .submission-table td {
   padding: 0.75rem;
   text-align: left;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--slate-200);
+}
+
+.submission-table th {
+  background: var(--slate-50);
+  color: var(--c950);
+  font-weight: 700;
+}
+
+.submission-table td {
+  color: #334155;
+}
+
+.submission-table tbody tr:hover {
+  background: var(--c50);
 }
 
 /* 通用徽章样式 */
@@ -757,10 +775,8 @@ const paginatedSubmissions = computed(() => {
   text-align: center;
   transition: all 0.3s ease;
   color: var(--text-primary);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
@@ -804,15 +820,15 @@ const paginatedSubmissions = computed(() => {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--text-light);
+  color: var(--c950);
 }
 
 .page-size-select {
   padding: 0.3rem 0.5rem;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-light);
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  color: var(--c950);
   cursor: pointer;
 }
 
@@ -829,9 +845,9 @@ const paginatedSubmissions = computed(() => {
 
 .page-btn {
   padding: 0.5rem 1rem;
-  border: none;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-light);
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--c950);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;

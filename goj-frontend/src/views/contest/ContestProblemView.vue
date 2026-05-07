@@ -1623,7 +1623,7 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
 .problem-item.active {
   background: var(--c600);
   border-color: var(--c600);
-  color: var(--text-dark);
+  color: #ffffff;
 }
 
 .problem-item.answered {
@@ -1920,7 +1920,7 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
   display: flex;
   gap: 2rem;
   padding: 1rem;
-  background: var(--slate-100);
+  background: var(--slate-50);
   border: 1px solid var(--slate-200);
   border-radius: 8px;
   margin-bottom: 1rem;
@@ -1932,7 +1932,13 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
 }
 
 .info-item .label {
-  color: var(--text-gray);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.info-item .value {
+  color: var(--text-dark);
+  font-weight: 500;
 }
 
 .problem-content {
@@ -2666,5 +2672,4 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
   line-height: 1.6;
 }
 </style>
-
 

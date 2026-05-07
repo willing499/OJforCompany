@@ -588,6 +588,7 @@ func GetProblemDetail(c *gin.Context) {
 	var fullProblem struct {
 		Content        string            `json:"content"`
 		Tags           []string          `json:"tags"`
+		Analysis        string            `json:"analysis"`
 		QuestionType   string            `json:"questionType"`
 		Score          int               `json:"score"`
 		ChoiceType     string            `json:"choiceType"`
@@ -636,17 +637,23 @@ func GetProblemDetail(c *gin.Context) {
 
 	// 如果是考试题目，添加额外字段
 	if isExamQuestion {
+		isAdminRequest := strings.HasPrefix(c.FullPath(), "/api/admin/")
 		response["questionType"] = examQuestion.QuestionType
 		response["score"] = fullProblem.Score
+		response["analysis"] = fullProblem.Analysis
 
 		if examQuestion.QuestionType == models.QuestionTypeChoice && examQuestion.ChoiceDetail != nil {
 			response["choiceType"] = examQuestion.ChoiceDetail.ChoiceType
 			response["options"] = examQuestion.ChoiceDetail.Options
-			// 不返回正确答案给前端（仅在考试结束后通过专门接口返回）
+			if isAdminRequest {
+				response["correctAnswer"] = examQuestion.ChoiceDetail.CorrectAnswer
+			}
 		} else if examQuestion.QuestionType == models.QuestionTypeBlank && examQuestion.BlankDetail != nil {
 			response["blankCount"] = examQuestion.BlankDetail.BlankCount
 			response["caseSensitive"] = examQuestion.BlankDetail.CaseSensitive
-			// 不返回正确答案给前端
+			if isAdminRequest {
+				response["correctAnswers"] = examQuestion.BlankDetail.CorrectAnswers
+			}
 		}
 	}
 	log.Printf("Debug - Final status in response: %s", status)

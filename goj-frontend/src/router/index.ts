@@ -28,16 +28,16 @@ const routes: Array<RouteRecordRaw> = [
   //   component: () => import('@/views/auth/SignUpView.vue'),
   // },
   // [Disabled] 禁用题库相关路由
-  // {
-  //   path: '/problems',
-  //   name: 'problems',
-  //   component: () => import('@/views/problem/ProblemsView.vue'),
-  // },
-  // {
-  //   path: '/problem/:id',
-  //   name: 'problem-detail',
-  //   component: () => import('@/views/problem/ProblemDetailView.vue'),
-  // },
+  {
+    path: '/problems',
+    name: 'problems',
+    component: () => import('@/views/problem/ProblemsView.vue'),
+  },
+  {
+    path: '/problem/:id',
+    name: 'problem-detail',
+    component: () => import('@/views/problem/ProblemDetailView.vue'),
+  },
   {
     path: '/contests',
     name: 'contests',
@@ -108,6 +108,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/user/:username',
+    name: 'user-profile',
+    component: () => import('@/views/user/UserProfileView.vue'),
+    props: true,
+  },
+  {
     path: '/change-password',
     name: 'change-password',
     component: () => import('@/views/user/components/ChangePassword.vue'),
@@ -151,6 +157,10 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/views/admin/problem/ManageProblems.vue'),
       },
       {
+        path: 'problem/detail/:id',
+        component: () => import('@/views/admin/problem/AdminProblemDetail.vue'),
+      },
+      {
         path: 'problem/edit/:id',
         component: () => import('@/views/admin/problem/EditProblem.vue'),
       },
@@ -177,6 +187,10 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: 'users',
         component: () => import('@/views/admin/user/ManageUsers.vue'),
+      },
+      {
+        path: 'users/:id',
+        component: () => import('@/views/admin/user/AdminUserDetail.vue'),
       },
       {
         path: 'candidates',

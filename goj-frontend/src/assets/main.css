@@ -1,5 +1,18 @@
 @import './base.css';
 
+:root {
+  --primary-color-rgb: 2, 132, 199;
+  --text-primary: #082f49;
+  --text-secondary: #475569;
+  --el-text-color-primary: #082f49;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748b;
+  --el-fill-color-blank: #ffffff;
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-row-hover-bg-color: #f0f7ff;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -28,6 +41,30 @@ a {
 button {
   cursor: pointer;
   font-family: inherit;
+}
+
+.el-table {
+  color: var(--el-text-color-regular);
+  --el-table-text-color: var(--el-text-color-regular);
+  --el-table-header-text-color: var(--el-text-color-primary);
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-tr-bg-color: #ffffff;
+  --el-table-row-hover-bg-color: #f0f7ff;
+}
+
+.el-table th.el-table__cell {
+  background-color: var(--el-table-header-bg-color) !important;
+  color: var(--el-table-header-text-color) !important;
+  font-weight: 700;
+}
+
+.el-table td.el-table__cell {
+  background-color: #ffffff !important;
+  color: var(--el-table-text-color) !important;
+}
+
+.el-table__body tr:hover > td.el-table__cell {
+  background-color: var(--el-table-row-hover-bg-color) !important;
 }
 
 /* 修改管理员用户名样式 */

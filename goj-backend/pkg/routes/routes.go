@@ -84,20 +84,20 @@ func SetupRoutes(r *gin.Engine) {
 		// 用户相关路由
 		protected.GET("/user/profile", auth.GetProfile)
 		protected.PUT("/user/profile", auth.UpdateProfile)
-		// [Disabled] 禁用头像上传
+		// 头像上传已暂时保留为注释，若需要恢复解除下一行注释
 		// protected.POST("/user/avatar", auth.UploadAvatar)
 		protected.PUT("/user/password", auth.UpdatePassword)
-		// [Disabled] 禁用查看其他用户信息
-		// protected.GET("/users/profile/:username", auth.GetUserProfile)
-		// protected.GET("/users/:username/submissions", auth.GetUserSubmissions)
-		// protected.GET("/users/:username/solved-problems", auth.GetUserSolvedProblems)
-		// protected.GET("/users/:username/contests", auth.GetUserContests)
+		// 允许查看其他用户信息（前端用户详情页需要）
+		protected.GET("/users/profile/:username", auth.GetUserProfile)
+		protected.GET("/users/:username/submissions", auth.GetUserSubmissions)
+		protected.GET("/users/:username/solved-problems", auth.GetUserSolvedProblems)
+		protected.GET("/users/:username/contests", auth.GetUserContests)
 
-		// [Disabled] 禁用直接访问题目的路由
-		// protected.POST("/problems/add", controllers.AddProblem)
-		// protected.POST("/problems/exam/add", controllers.CreateExamQuestion) // 创建考试题目（选择题/填空题）
-		// protected.GET("/problems", controllers.GetProblems)
-		// protected.GET("/problems/:id", controllers.GetProblemDetail)
+		// 题目相关路由（恢复，前端需要这些接口）
+		protected.POST("/problems/add", controllers.AddProblem)
+		protected.POST("/problems/exam/add", controllers.CreateExamQuestion) // 创建考试题目（选择题/填空题）
+		protected.GET("/problems", controllers.GetProblems)
+		protected.GET("/problems/:id", controllers.GetProblemDetail)
 
 		// 考试相关路由
 		protected.GET("/exam/:id/answers", controllers.GetExamAnswers) // 获取考试答案

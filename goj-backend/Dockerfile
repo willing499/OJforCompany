@@ -2,13 +2,13 @@ FROM golang:1.23.2-alpine
 
 WORKDIR /app
 
-RUN apk add --no-cache gcc musl-dev
+RUN apk add --no-cache gcc git musl-dev
 
 # 复制 go.mod 和 go.sum
 COPY go.mod go.sum ./
 
-# 【关键：插入这一行】设置国内 Go 代理
-RUN go env -w GOPROXY=https://goproxy.cn,direct
+# goproxy.cn currently serves an invalid zip for github.com/xuri/efp.
+ENV GOPROXY=https://goproxy.io,direct
 
 # 下载依赖
 RUN go mod download

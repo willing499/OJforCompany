@@ -32,9 +32,9 @@
       <table class="scores-table">
         <thead>
           <tr>
-            <th>排名</th>
             <th>用户名</th>
-            <th>得分</th>
+            <th>最终得分</th>
+            <th>排名</th>
             <th>总分</th>
             <th>提交时间</th>
             <th v-if="enableMonitor">考试监控</th>
@@ -42,14 +42,14 @@
         </thead>
         <tbody>
           <tr v-for="score in filteredScores" :key="score.userId">
+            <td class="username-cell">{{ score.username }}</td>
+            <td class="score-cell">
+              <span class="score-value">{{ score.score }}</span>
+            </td>
             <td class="rank-cell">
               <span class="rank-badge" :class="getRankClass(score.rank)">
                 {{ score.rank }}
               </span>
-            </td>
-            <td class="username-cell">{{ score.username }}</td>
-            <td class="score-cell">
-              <span class="score-value">{{ score.score }}</span>
             </td>
             <td class="total-cell">{{ score.totalScore }}</td>
             <td class="time-cell">{{ formatTime(score.submitTime) }}</td>

@@ -970,7 +970,7 @@ func GetContestScores(c *gin.Context) {
 		Select("contest_users.user_id, users.username, contest_users.score, contest_users.status, contest_users.submit_time").
 		Joins("LEFT JOIN users ON users.id = contest_users.user_id").
 		Where("contest_users.contest_id = ? AND contest_users.status = ?", contestID, "submitted").
-		Order("contest_users.score DESC").
+		Order("contest_users.score DESC, contest_users.submit_time ASC, contest_users.user_id ASC").
 		Find(&contestUsers).Error
 
 	if err != nil {

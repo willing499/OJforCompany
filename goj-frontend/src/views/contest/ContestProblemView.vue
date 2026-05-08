@@ -100,8 +100,9 @@
               v-if="contestInfo && contestInfo.userStatus !== 'submitted'"
               class="action-btn danger"
               @click="handleFinishContest"
+              :disabled="isFinishingContest"
             >
-              交卷
+              {{ isFinishingContest ? '交卷中' : '交卷' }}
             </button>
           </div>
         </div>
@@ -260,14 +261,6 @@
                 </button>
                 <div class="panel-actions">
                   <button 
-                    :class="['action-icon-btn', { 'active': activeTab === 'result' }]"
-                    @click="switchToResultTab"
-                    title="运行结果"
-                  >
-                    <i class="fas fa-list-alt"></i>
-                    <span>运行结果</span>
-                  </button>
-                  <button 
                     :class="['action-icon-btn', { 'active': activeTab === 'input' }]"
                     @click="switchToInputTab"
                     title="自测输入"
@@ -283,6 +276,14 @@
                   >
                     <i class="fas fa-play"></i>
                     <span>{{ isRunningTest ? '运行中' : '自测运行' }}</span>
+                  </button>
+                  <button 
+                    :class="['action-icon-btn', { 'active': activeTab === 'result' }]"
+                    @click="switchToResultTab"
+                    title="运行结果"
+                  >
+                    <i class="fas fa-list-alt"></i>
+                    <span>运行结果</span>
                   </button>
                   <button 
                     class="action-icon-btn primary"
@@ -533,6 +534,7 @@ const resultType = ref<'test' | 'submit' | null>(null) // 标识当前显示的�
 const remainingTime = ref(0)
 const timer = ref<any>(null)
 const contestInfo = ref<any>(null)
+const isFinishingContest = ref(false)
 
 // 计算属性：按题型分类的题目
 const problemsByType = computed(() => {
@@ -685,7 +687,7 @@ const startCountdown = () => {
   if (timer.value) clearInterval(timer.value)
   
   const update = () => {
-    if (!contestInfo.value) return
+    if (!contestInfo.value) return true
     const now = new Date().getTime()
     let end = new Date(contestInfo.value.endTime).getTime()
     
@@ -698,12 +700,16 @@ const startCountdown = () => {
     
     if (diff <= 0) {
       clearInterval(timer.value)
-      // 时间到了，停止倒计时，不强制退出
+      handleFinishContest(true)
+      return false
     }
+
+    return true
   }
   
-  update()
-  timer.value = setInterval(update, 1000)
+  if (update()) {
+    timer.value = setInterval(update, 1000)
+  }
 }
 
 // 获取比赛信息
@@ -725,17 +731,24 @@ const fetchContestInfo = async () => {
 }
 
 // 交卷
-const handleFinishContest = async () => {
+const handleFinishContest = async (auto = false) => {
+  if (isFinishingContest.value || contestInfo.value?.userStatus === 'submitted') return
+
   try {
-    await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题，系统将自动判题。', '提示', {
-      type: 'warning',
-      confirmButtonText: '确定交卷',
-      cancelButtonText: '取消'
-    })
+    if (!auto) {
+      await ElMessageBox.confirm('确定要交卷吗？交卷后将无法继续答题，系统将自动判题。', '提示', {
+        type: 'warning',
+        confirmButtonText: '确定交卷',
+        cancelButtonText: '取消'
+      })
+    } else {
+      ElMessage.warning('答题时间已结束，系统将自动交卷')
+    }
     
+    isFinishingContest.value = true
     const loading = ElLoading.service({
       lock: true,
-      text: '正在提交答案并判题...',
+      text: auto ? '答题时间已结束，正在自动交卷...' : '正在提交答案并判题...',
       background: 'rgba(0, 0, 0, 0.7)'
     })
 
@@ -775,12 +788,8 @@ const handleFinishContest = async () => {
       loading.close()
 
       if (data.code === 200) {
-        const resultInfo = data.data.judgedCount 
-          ? `已判题 ${data.data.judgedCount} 道题目，总分：${data.data.totalScore}`
-          : ''
-        
         ElMessage.success({
-          message: `交卷成功！${resultInfo}`,
+          message: auto ? '已自动交卷！' : '交卷成功！',
           duration: 3000
         })
         
@@ -803,6 +812,8 @@ const handleFinishContest = async () => {
       loading.close()
       console.error('交卷失败:', err)
       ElMessage.error('交卷失败，请重试')
+    } finally {
+      isFinishingContest.value = false
     }
   } catch (err) {
     // 用户取消
@@ -1054,13 +1065,11 @@ const handleSubmit = async () => {
   if (!confirmed) return
 
   isSubmitting.value = true
-  // 清空所有结果，设置结果类型为提交
+  // 提交结果不向考生展示，仅保留自测结果。
   submissionResult.value = null
-  testResult.value = null
-  resultType.value = 'submit'
-  // 展开结果面板并切换到运行结果标签
-  resultPanelExpanded.value = true
-  activeTab.value = 'result'
+  if (resultType.value === 'submit') {
+    resultType.value = null
+  }
 
   try {
     const response = await fetch('/api/submit', {
@@ -1088,29 +1097,16 @@ const handleSubmit = async () => {
 
     const result = await response.json()
     if (result.code === 200) {
-      // 后端已经等待评测完成，直接使用返回的结果
-      const submission = result.data
-      
-      // 显示结果
-      submissionResult.value = submission
-      
+      ElMessage.success('已提交')
+
       // 更新题目列表中对应题目的状态
       const problemIndex = allProblems.value.findIndex(p => p.id === problem.value.id)
       if (problemIndex !== -1) {
-        const newStatus = submission.status === 'Accepted' ? 'accepted' : 'attempted'
-        allProblems.value[problemIndex].status = newStatus
+        allProblems.value[problemIndex].status = 'attempted'
         
         // 同时更新缓存中的状态
         if (problemDetailsCache.value[problem.value.id]) {
-          problemDetailsCache.value[problem.value.id].status = newStatus
-        }
-        
-        if (submission.status === 'Accepted') {
-          ElMessage.success('评测完成：通过！')
-        } else if (submission.status === 'Judging' || submission.status === 'Pending') {
-          ElMessage.info('提交成功，评测中...')
-        } else {
-          ElMessage.warning(`评测完成：${getStatusText(submission.status)}`)
+          problemDetailsCache.value[problem.value.id].status = 'attempted'
         }
       }
       
@@ -2672,4 +2668,3 @@ watch(() => route.params.problemIndex, async (newIndex: any) => {
   line-height: 1.6;
 }
 </style>
-

@@ -47,7 +47,7 @@
                 <span class="time-label">状态：</span>
                 <span class="time-value" style="color: #67c23a; font-weight: bold;">已交卷</span>
               </div>
-              <div class="time-item" v-if="contest.userStatus === 'submitted' && contest.userScore !== undefined">
+              <div class="time-item" v-if="userStore.userInfo?.role === 'admin' && contest.userStatus === 'submitted' && contest.userScore !== undefined">
                 <span class="time-label">得分：</span>
                 <span class="time-value" style="color: #409eff; font-weight: bold; font-size: 1.2em;">{{ contest.userScore }} / {{ contest.totalScore }}</span>
               </div>
@@ -92,7 +92,7 @@
           <div v-else class="submitted-box">
             <i class="fas fa-check-circle"></i>
             <h3>已交卷</h3>
-            <p v-if="contest.userScore !== undefined">
+            <p v-if="userStore.userInfo?.role === 'admin' && contest.userScore !== undefined">
               你的得分：<strong style="color: var(--c600); font-size: 1.5em;">{{ contest.userScore }}</strong> / {{ contest.totalScore }}
             </p>
             <p v-else>你已完成本次考试</p>

@@ -32,8 +32,14 @@ export function useProctoring(examId: string) {
   let screenSnapshotVideo: HTMLVideoElement | null = null
   let cameraSnapshotVideo: HTMLVideoElement | null = null
 
-  const minSnapshotInterval = 30 * 1000
-  const maxSnapshotInterval = 90 * 1000
+  const minSnapshotInterval = 80 * 1000
+  const maxSnapshotInterval = 120 * 1000
+
+  const getViolationNotice = (count: number) => {
+    if (count >= 6) return `已记录 ${count} 次异常行为，系统将标记为高风险，请立即回到考试页面并保持规范作答。`
+    if (count >= 3) return `已记录 ${count} 次异常行为，请注意：多次切屏或离开考试窗口会被重点复查。`
+    return `已记录 ${count} 次异常行为，请勿切屏或离开考试窗口。`
+  }
 
   /**
    * 检查考试是否开启监控
@@ -217,7 +223,7 @@ export function useProctoring(examId: string) {
     if (document.hidden) {
       logEvent('screen_switch')
       ElMessage.warning({
-        message: '⚠️ 检测到切屏行为，该行为已被记录！',
+        message: `检测到切屏行为，${getViolationNotice(violationCount.value)}`,
         duration: 5000,
         showClose: true,
       })
@@ -227,8 +233,8 @@ export function useProctoring(examId: string) {
   const handleWindowBlur = () => {
     logEvent('window_blur')
     ElMessage.warning({
-      message: '⚠️ 检测到窗口失去焦点，该行为已被记录！',
-      duration: 3000,
+      message: `检测到窗口失去焦点，${getViolationNotice(violationCount.value)}`,
+      duration: 5000,
       showClose: true,
     })
   }

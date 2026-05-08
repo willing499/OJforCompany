@@ -64,11 +64,18 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="360" fixed="right">
+        <el-table-column label="操作" width="420" fixed="right">
           <template #default="{ row }">
             <el-button-group>
               <el-button type="primary" size="small" @click="handleEdit(row)">
                 编辑
+              </el-button>
+              <el-button
+                type="success"
+                size="small"
+                @click="$router.push(`/contest/${row.id}/scores`)"
+              >
+                成绩
               </el-button>
               <el-button 
                 type="success" 

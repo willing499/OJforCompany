@@ -32,6 +32,16 @@
             <span v-else>0</span>
           </template>
         </el-table-column>
+        <el-table-column label="风险判断" width="180">
+          <template #default="{ row }">
+            <el-tag :type="getRiskTagType(row.violationCount, row.interruptCount)">
+              {{ getRiskLevel(row.violationCount, row.interruptCount) }}
+            </el-tag>
+            <div class="risk-note">
+              {{ getRiskAnalysis(row.violationCount, row.interruptCount) }}
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="录制状态" width="200">
           <template #default="{ row }">
             <el-tag v-if="row.hasScreenRecord" type="success" style="margin-right: 5px">屏幕</el-tag>
@@ -188,13 +198,21 @@
             <el-descriptions-item label="会话次数">
               {{ userDetail.sessionCount }}
             </el-descriptions-item>
+            <el-descriptions-item label="风险判断">
+              <el-tag :type="getRiskTagType(userDetail.totalViolations, userDetail.interruptCount)">
+                {{ getRiskLevel(userDetail.totalViolations, userDetail.interruptCount) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="判断分析">
+              {{ getRiskAnalysis(userDetail.totalViolations, userDetail.interruptCount) }}
+            </el-descriptions-item>
           </el-descriptions>
 
           <el-alert
-            v-if="userDetail.interruptCount > 2"
-            type="warning"
+            v-if="userDetail.totalViolations >= 3 || userDetail.interruptCount > 1"
+            :type="getRiskAlertType(userDetail.totalViolations, userDetail.interruptCount)"
             title="异常警告"
-            :description="`该用户多次刷新/关闭考试页面（${userDetail.interruptCount}次），建议人工复查`"
+            :description="getRiskAnalysis(userDetail.totalViolations, userDetail.interruptCount)"
             show-icon
             style="margin-top: 20px"
           />
@@ -320,6 +338,46 @@ const getSnapshotTypeText = (type: string) => {
   return type === 'camera' ? '摄像头' : '屏幕'
 }
 
+const getRiskScore = (violationCount: number, interruptCount: number) => {
+  return violationCount + interruptCount * 2
+}
+
+const getRiskLevel = (violationCount: number, interruptCount: number) => {
+  const score = getRiskScore(violationCount, interruptCount)
+  if (score >= 8) return '高风险'
+  if (score >= 4) return '中风险'
+  if (score > 0) return '低风险'
+  return '正常'
+}
+
+const getRiskTagType = (violationCount: number, interruptCount: number) => {
+  const score = getRiskScore(violationCount, interruptCount)
+  if (score >= 8) return 'danger'
+  if (score >= 4) return 'warning'
+  if (score > 0) return 'info'
+  return 'success'
+}
+
+const getRiskAlertType = (violationCount: number, interruptCount: number) => {
+  return getRiskScore(violationCount, interruptCount) >= 8 ? 'error' : 'warning'
+}
+
+const getRiskAnalysis = (violationCount: number, interruptCount: number) => {
+  if (violationCount === 0 && interruptCount === 0) {
+    return '未发现切屏、失焦或中断异常。'
+  }
+
+  const parts = []
+  if (violationCount > 0) parts.push(`异常动作 ${violationCount} 次`)
+  if (interruptCount > 0) parts.push(`监控中断 ${interruptCount} 次`)
+
+  const prefix = parts.join('，')
+  const score = getRiskScore(violationCount, interruptCount)
+  if (score >= 8) return `${prefix}，风险较高，建议结合录像和随机截图重点复查。`
+  if (score >= 4) return `${prefix}，存在可疑行为，建议抽查截图和事件时间线。`
+  return `${prefix}，建议留意但通常无需直接判定异常。`
+}
+
 const downloadFile = async (filePath: string) => {
   try {
     const response = await fetch(`/api/admin/monitor/file?path=${encodeURIComponent(filePath)}`, {
@@ -443,6 +501,13 @@ onUnmounted(() => {
 
 .file-link:hover {
   text-decoration: underline;
+}
+
+.risk-note {
+  margin-top: 6px;
+  color: #606266;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 pre {

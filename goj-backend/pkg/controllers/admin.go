@@ -201,6 +201,8 @@ func GetUsers(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "10"))
 	search := c.Query("search")
+	sortBy := c.Query("sortBy")
+	sortOrder := c.DefaultQuery("sortOrder", "desc")
 
 	offset := (page - 1) * pageSize
 
@@ -225,7 +227,27 @@ func GetUsers(c *gin.Context) {
 
 	// 获取用户列表
 	var users []models.User
-	if err := query.Select("id, username, email, role, created_at").
+	listQuery := query.Select("users.id, users.username, users.email, users.role, users.created_at")
+	if sortBy == "finalScore" {
+		scoreSummary := config.DB.Table("contest_users").
+			Select("user_id, MAX(score) as final_score").
+			Where("status = ? AND deleted_at IS NULL", "submitted").
+			Group("user_id")
+
+		orderDirection := "DESC"
+		if sortOrder == "asc" {
+			orderDirection = "ASC"
+		}
+
+		listQuery = listQuery.
+			Joins("LEFT JOIN (?) score_summary ON score_summary.user_id = users.id", scoreSummary).
+			Order("COALESCE(score_summary.final_score, -1) " + orderDirection).
+			Order("users.id ASC")
+	} else {
+		listQuery = listQuery.Order("users.id ASC")
+	}
+
+	if err := listQuery.
 		Limit(pageSize).
 		Offset(offset).
 		Find(&users).Error; err != nil {
@@ -246,10 +268,12 @@ func GetUsers(c *gin.Context) {
 		ContestID    string     `json:"contestId"`
 		ContestTitle string     `json:"contestTitle"`
 		Score        int        `json:"score"`
+		Rank         int        `json:"rank"`
 		SubmitTime   *time.Time `json:"submitTime"`
 	}
 
 	scoreMap := make(map[uint][]UserExamScore)
+	rankMap := make(map[string]map[uint]int)
 	if len(userIDs) > 0 {
 		var rows []struct {
 			UserID       uint
@@ -273,13 +297,55 @@ func GetUsers(c *gin.Context) {
 			return
 		}
 
+		contestIDs := make([]string, 0)
+		contestIDSet := make(map[string]bool)
 		for _, row := range rows {
+			if !contestIDSet[row.ContestID] {
+				contestIDSet[row.ContestID] = true
+				contestIDs = append(contestIDs, row.ContestID)
+			}
 			scoreMap[row.UserID] = append(scoreMap[row.UserID], UserExamScore{
 				ContestID:    row.ContestID,
 				ContestTitle: row.ContestTitle,
 				Score:        row.Score,
 				SubmitTime:   row.SubmitTime,
 			})
+		}
+
+		if len(contestIDs) > 0 {
+			var rankRows []struct {
+				UserID     uint
+				ContestID  string
+				Score      int
+				SubmitTime *time.Time
+			}
+
+			if err := config.DB.Table("contest_users").
+				Select("user_id, contest_id, score, submit_time").
+				Where("contest_id IN ? AND status = ? AND deleted_at IS NULL", contestIDs, "submitted").
+				Order("contest_id ASC, score DESC, submit_time ASC, user_id ASC").
+				Scan(&rankRows).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"code":    500,
+					"message": "获取用户考试排名失败",
+					"data":    nil,
+				})
+				return
+			}
+
+			for _, row := range rankRows {
+				if rankMap[row.ContestID] == nil {
+					rankMap[row.ContestID] = make(map[uint]int)
+				}
+				rankMap[row.ContestID][row.UserID] = len(rankMap[row.ContestID]) + 1
+			}
+
+			for userID, scores := range scoreMap {
+				for i := range scores {
+					scores[i].Rank = rankMap[scores[i].ContestID][userID]
+				}
+				scoreMap[userID] = scores
+			}
 		}
 	}
 

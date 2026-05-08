@@ -17,7 +17,7 @@
     </div>
 
     <div class="users-list">
-      <el-table :data="users" style="width: 100%" v-loading="loading">
+      <el-table :data="users" style="width: 100%" v-loading="loading" @sort-change="handleSortChange">
         <el-table-column prop="ID" label="ID" width="80" fixed="left" />
 
         <el-table-column prop="Username" label="用户名" min-width="120">
@@ -29,7 +29,7 @@
         </el-table-column>
 
         <el-table-column prop="Email" label="邮箱" min-width="200" />
-        <el-table-column label="最终得分" min-width="220">
+        <el-table-column label="最终得分" prop="finalScore" min-width="260" sortable="custom">
           <template #default="{ row }">
             <div v-if="row.ExamScores?.length" class="score-list">
               <el-tag
@@ -40,6 +40,7 @@
                 class="score-tag"
               >
                 {{ score.contestTitle || `试卷 ${score.contestId}` }}：{{ score.score }} 分
+                <span v-if="score.rank"> / 第 {{ score.rank }} 名</span>
               </el-tag>
               <el-tooltip
                 v-if="row.ExamScores.length > 2"
@@ -197,6 +198,7 @@ interface ExamScore {
   contestId: string
   contestTitle: string
   score: number
+  rank?: number
   submitTime: string | null
 }
 
@@ -224,6 +226,8 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 const searchQuery = ref('')
+const sortBy = ref('')
+const sortOrder = ref('')
 const roleDialogVisible = ref(false)
 const roleForm = ref({
   userId: '',
@@ -254,8 +258,19 @@ const displayedPages = computed(() => {
 const fetchUsers = async () => {
   loading.value = true
   try {
+    const params = new URLSearchParams({
+      page: currentPage.value.toString(),
+      pageSize: pageSize.value.toString(),
+      search: searchQuery.value,
+    })
+
+    if (sortBy.value) {
+      params.set('sortBy', sortBy.value)
+      params.set('sortOrder', sortOrder.value)
+    }
+
     const response = await fetch(
-      `/api/admin/users?page=${currentPage.value}&pageSize=${pageSize.value}&search=${searchQuery.value}`,
+      `/api/admin/users?${params.toString()}`,
       {
         headers: {
           Authorization: `Bearer ${userStore.token}`,
@@ -313,8 +328,23 @@ const getRoleText = (role: string) => {
 
 const formatMoreScores = (scores: ExamScore[]) => {
   return scores
-    .map((score) => `${score.contestTitle || `试卷 ${score.contestId}`}：${score.score} 分`)
+    .map((score) => {
+      const rankText = score.rank ? ` / 第 ${score.rank} 名` : ''
+      return `${score.contestTitle || `试卷 ${score.contestId}`}：${score.score} 分${rankText}`
+    })
     .join('；')
+}
+
+const handleSortChange = ({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }) => {
+  if (prop === 'finalScore' && order) {
+    sortBy.value = 'finalScore'
+    sortOrder.value = order === 'ascending' ? 'asc' : 'desc'
+  } else {
+    sortBy.value = ''
+    sortOrder.value = ''
+  }
+  currentPage.value = 1
+  fetchUsers()
 }
 
 // 设置角色

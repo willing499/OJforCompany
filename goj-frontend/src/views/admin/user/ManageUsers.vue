@@ -29,6 +29,29 @@
         </el-table-column>
 
         <el-table-column prop="Email" label="邮箱" min-width="200" />
+        <el-table-column label="最终得分" min-width="220">
+          <template #default="{ row }">
+            <div v-if="row.ExamScores?.length" class="score-list">
+              <el-tag
+                v-for="score in row.ExamScores.slice(0, 2)"
+                :key="`${score.contestId}-${score.submitTime || score.score}`"
+                type="success"
+                size="small"
+                class="score-tag"
+              >
+                {{ score.contestTitle || `试卷 ${score.contestId}` }}：{{ score.score }} 分
+              </el-tag>
+              <el-tooltip
+                v-if="row.ExamScores.length > 2"
+                placement="top"
+                :content="formatMoreScores(row.ExamScores.slice(2))"
+              >
+                <el-tag type="info" size="small">+{{ row.ExamScores.length - 2 }}</el-tag>
+              </el-tooltip>
+            </div>
+            <span v-else class="empty-score">-</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="Role" label="角色" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getRoleType(row.Role)">
@@ -170,6 +193,13 @@ import { Plus } from '@element-plus/icons-vue'
 const userStore = useUserStore()
 
 // 添加类型定义
+interface ExamScore {
+  contestId: string
+  contestTitle: string
+  score: number
+  submitTime: string | null
+}
+
 interface User {
   ID: number
   CreatedAt: string
@@ -184,6 +214,7 @@ interface User {
   Submissions: number
   AcceptedProblems: number
   Rating: number
+  ExamScores: ExamScore[]
 }
 
 // 状态变量
@@ -278,6 +309,12 @@ const getRoleText = (role: string) => {
     default:
       return '普通用户'
   }
+}
+
+const formatMoreScores = (scores: ExamScore[]) => {
+  return scores
+    .map((score) => `${score.contestTitle || `试卷 ${score.contestId}`}：${score.score} 分`)
+    .join('；')
 }
 
 // 设置角色

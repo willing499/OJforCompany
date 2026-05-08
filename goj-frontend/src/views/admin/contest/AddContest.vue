@@ -2,7 +2,7 @@
   <div class="contest-edit">
     <div class="edit-container">
       <div class="edit-header">
-        <h1>添加比赛</h1>
+        <h1>添加试卷</h1>
         <div class="header-actions">
           <el-button type="primary" @click="save" :loading="isSaving">
             {{ isSaving ? '创建中...' : '创建比赛' }}

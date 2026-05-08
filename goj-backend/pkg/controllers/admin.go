@@ -237,11 +237,82 @@ func GetUsers(c *gin.Context) {
 		return
 	}
 
+	userIDs := make([]uint, 0, len(users))
+	for _, user := range users {
+		userIDs = append(userIDs, user.ID)
+	}
+
+	type UserExamScore struct {
+		ContestID    string     `json:"contestId"`
+		ContestTitle string     `json:"contestTitle"`
+		Score        int        `json:"score"`
+		SubmitTime   *time.Time `json:"submitTime"`
+	}
+
+	scoreMap := make(map[uint][]UserExamScore)
+	if len(userIDs) > 0 {
+		var rows []struct {
+			UserID       uint
+			ContestID    string
+			ContestTitle string
+			Score        int
+			SubmitTime   *time.Time
+		}
+
+		if err := config.DB.Table("contest_users").
+			Select("contest_users.user_id, contest_users.contest_id, contests.title as contest_title, contest_users.score, contest_users.submit_time").
+			Joins("LEFT JOIN contests ON contests.id = contest_users.contest_id").
+			Where("contest_users.user_id IN ? AND contest_users.status = ? AND contest_users.deleted_at IS NULL", userIDs, "submitted").
+			Order("contest_users.submit_time DESC").
+			Scan(&rows).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    500,
+				"message": "获取用户考试得分失败",
+				"data":    nil,
+			})
+			return
+		}
+
+		for _, row := range rows {
+			scoreMap[row.UserID] = append(scoreMap[row.UserID], UserExamScore{
+				ContestID:    row.ContestID,
+				ContestTitle: row.ContestTitle,
+				Score:        row.Score,
+				SubmitTime:   row.SubmitTime,
+			})
+		}
+	}
+
+	type AdminUserListItem struct {
+		ID         uint            `json:"ID"`
+		Username   string          `json:"Username"`
+		Email      string          `json:"Email"`
+		Role       string          `json:"Role"`
+		CreatedAt  time.Time       `json:"CreatedAt"`
+		ExamScores []UserExamScore `json:"ExamScores"`
+	}
+
+	userItems := make([]AdminUserListItem, 0, len(users))
+	for _, user := range users {
+		scores := scoreMap[user.ID]
+		if scores == nil {
+			scores = []UserExamScore{}
+		}
+		userItems = append(userItems, AdminUserListItem{
+			ID:         user.ID,
+			Username:   user.Username,
+			Email:      user.Email,
+			Role:       user.Role,
+			CreatedAt:  user.CreatedAt,
+			ExamScores: scores,
+		})
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,
 		"message": "获取成功",
 		"data": gin.H{
-			"users": users,
+			"users": userItems,
 			"total": total,
 		},
 	})
@@ -292,18 +363,18 @@ func GetAdminUserSubmissions(c *gin.Context) {
 	}
 
 	type AdminUserSubmissionItem struct {
-		ID            string     `json:"id"`
-		Kind          string     `json:"kind"`
-		RawID         uint       `json:"rawId"`
-		ProblemID     string     `json:"problemId"`
-		ProblemTitle  string     `json:"problemTitle"`
-		QuestionType  string     `json:"questionType"`
-		Status        string     `json:"status"`
-		Score         int        `json:"score"`
-		Passed        *bool      `json:"passed"`
-		SubmittedAt   time.Time  `json:"submittedAt"`
-		SubmittedUnix int64      `json:"submittedUnix"`
-		ContestID     string     `json:"contestId,omitempty"`
+		ID            string    `json:"id"`
+		Kind          string    `json:"kind"`
+		RawID         uint      `json:"rawId"`
+		ProblemID     string    `json:"problemId"`
+		ProblemTitle  string    `json:"problemTitle"`
+		QuestionType  string    `json:"questionType"`
+		Status        string    `json:"status"`
+		Score         int       `json:"score"`
+		Passed        *bool     `json:"passed"`
+		SubmittedAt   time.Time `json:"submittedAt"`
+		SubmittedUnix int64     `json:"submittedUnix"`
+		ContestID     string    `json:"contestId,omitempty"`
 	}
 
 	var programSubs []struct {

@@ -208,44 +208,22 @@ func calculateAverageResponse() float64 {
 
 // GetUserCount 获取用户总数
 func GetUserCount(ctx context.Context) (int64, error) {
-	// 尝试从缓存获取
 	var count int64
-	cacheKey := "stats:user_count"
 
-	err := config.GetCache(ctx, cacheKey, &count)
-	if err == nil {
-		return count, nil
-	}
-
-	// 缓存未命中，从数据库查询
 	if err := config.DB.Model(&models.User{}).Count(&count).Error; err != nil {
 		return 0, err
 	}
-
-	// 设置缓存，有效期1小时
-	_ = config.SetCache(ctx, cacheKey, count, time.Hour)
 
 	return count, nil
 }
 
 // GetProblemCount 获取题目总数
 func GetProblemCount(ctx context.Context) (int64, error) {
-	// 尝试从缓存获取
 	var count int64
-	cacheKey := "stats:problem_count"
 
-	err := config.GetCache(ctx, cacheKey, &count)
-	if err == nil {
-		return count, nil
-	}
-
-	// 缓存未命中，从数据库查询
 	if err := config.DB.Model(&models.Problem{}).Count(&count).Error; err != nil {
 		return 0, err
 	}
-
-	// 设置缓存，有效期1小时
-	_ = config.SetCache(ctx, cacheKey, count, time.Hour)
 
 	return count, nil
 }

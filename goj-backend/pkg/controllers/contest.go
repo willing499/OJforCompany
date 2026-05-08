@@ -163,11 +163,87 @@ func GetContests(c *gin.Context) {
 		}
 	}
 
+	contestIDs := make([]string, 0, len(contests))
+	for _, contest := range contests {
+		contestIDs = append(contestIDs, contest.ID)
+	}
+
+	invitedCountMap := make(map[string]int64)
+	completedCountMap := make(map[string]int64)
+	if len(contestIDs) > 0 {
+		var invitedRows []struct {
+			ContestID string
+			Count     int64
+		}
+		config.DB.Table("contest_users").
+			Select("contest_id, COUNT(*) as count").
+			Where("contest_id IN ? AND deleted_at IS NULL", contestIDs).
+			Group("contest_id").
+			Scan(&invitedRows)
+		for _, row := range invitedRows {
+			invitedCountMap[row.ContestID] = row.Count
+		}
+
+		var completedRows []struct {
+			ContestID string
+			Count     int64
+		}
+		config.DB.Table("contest_users").
+			Select("contest_id, COUNT(*) as count").
+			Where("contest_id IN ? AND status = ? AND deleted_at IS NULL", contestIDs, "submitted").
+			Group("contest_id").
+			Scan(&completedRows)
+		for _, row := range completedRows {
+			completedCountMap[row.ContestID] = row.Count
+		}
+	}
+
+	type ContestListItem struct {
+		ID               string                  `json:"id"`
+		Title            string                  `json:"title"`
+		Description      string                  `json:"description"`
+		StartTime        string                  `json:"startTime"`
+		EndTime          string                  `json:"endTime"`
+		Role             string                  `json:"role"`
+		Status           string                  `json:"status"`
+		ParticipantCount int64                   `json:"participantCount"`
+		InvitedCount     int64                   `json:"invitedCount"`
+		CompletedCount   int64                   `json:"completedCount"`
+		Problems         string                  `json:"problems"`
+		ProblemScores    models.ProblemScoresMap `json:"problemScores"`
+		TotalScore       int                     `json:"totalScore"`
+		PenaltyTime      int                     `json:"penaltyTime"`
+		Duration         int                     `json:"duration"`
+		EnableMonitor    bool                    `json:"enableMonitor"`
+	}
+
+	contestItems := make([]ContestListItem, 0, len(contests))
+	for _, contest := range contests {
+		contestItems = append(contestItems, ContestListItem{
+			ID:               contest.ID,
+			Title:            contest.Title,
+			Description:      contest.Description,
+			StartTime:        contest.StartTime.UTC().Format(time.RFC3339),
+			EndTime:          contest.EndTime.UTC().Format(time.RFC3339),
+			Role:             contest.Role,
+			Status:           contest.Status,
+			ParticipantCount: contest.ParticipantCount,
+			InvitedCount:     invitedCountMap[contest.ID],
+			CompletedCount:   completedCountMap[contest.ID],
+			Problems:         contest.Problems,
+			ProblemScores:    contest.ProblemScores,
+			TotalScore:       contest.TotalScore,
+			PenaltyTime:      contest.PenaltyTime,
+			Duration:         contest.Duration,
+			EnableMonitor:    contest.EnableMonitor,
+		})
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    200,
 		"message": "获取成功",
 		"data": gin.H{
-			"contests": contests,
+			"contests": contestItems,
 			"total":    total,
 			"debug": gin.H{
 				"role":          role,

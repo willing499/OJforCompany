@@ -35,10 +35,10 @@
         <el-sub-menu index="contest">
           <template #title>
             <el-icon><Calendar /></el-icon>
-            <span>比赛管理</span>
+            <span>试卷管理</span>
           </template>
-          <el-menu-item index="/admin/contest/add">添加比赛</el-menu-item>
-          <el-menu-item index="/admin/contest/manage">管理比赛</el-menu-item>
+          <el-menu-item index="/admin/contest/add">添加试卷</el-menu-item>
+          <el-menu-item index="/admin/contest/manage">管理试卷</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="management">

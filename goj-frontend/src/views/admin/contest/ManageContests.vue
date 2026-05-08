@@ -1,7 +1,7 @@
 <template>
   <div class="manage-contests">
     <div class="contests-header">
-      <h1>比赛管理</h1>
+      <h1>试卷管理</h1>
       <div class="header-actions">
         <button @click="reorderAllContests" class="reorder-btn" :disabled="reordering">
           <i v-if="!reordering" class="fas fa-sync-alt"></i>
@@ -52,9 +52,15 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="人数" width="100" prop="participantCount" sortable>
+        <el-table-column label="已邀请" width="110" prop="invitedCount" sortable>
           <template #default="{ row }">
-            <span class="count-text">{{ row.participantCount }}</span>
+            <span class="count-text">{{ row.invitedCount ?? 0 }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="已完成" width="110" prop="completedCount" sortable>
+          <template #default="{ row }">
+            <span class="count-text">{{ row.completedCount ?? 0 }}</span>
           </template>
         </el-table-column>
 
@@ -153,6 +159,8 @@ interface Contest {
   startTime: string
   endTime: string
   participantCount: number
+  invitedCount: number
+  completedCount: number
   status: 'running' | 'not_started' | 'ended'
   problems: string
   description: string

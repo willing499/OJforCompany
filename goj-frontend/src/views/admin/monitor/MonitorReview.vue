@@ -142,6 +142,37 @@
           </el-table>
         </el-tab-pane>
 
+        <!-- 随机截图 -->
+        <el-tab-pane label="随机截图" name="snapshots">
+          <el-empty v-if="!userDetail.snapshots.length" description="暂无随机截图" />
+          <div v-else class="snapshot-grid">
+            <div
+              v-for="snapshot in userDetail.snapshots"
+              :key="snapshot.path"
+              class="snapshot-card"
+            >
+              <button
+                type="button"
+                class="snapshot-thumb"
+                @click="previewSnapshot(snapshot.path)"
+              >
+                <img
+                  v-if="snapshotUrls[snapshot.path]"
+                  :src="snapshotUrls[snapshot.path]"
+                  :alt="getSnapshotTypeText(snapshot.type)"
+                />
+                <span v-else>加载中</span>
+              </button>
+              <div class="snapshot-meta">
+                <el-tag :type="snapshot.type === 'camera' ? 'success' : 'primary'" size="small">
+                  {{ getSnapshotTypeText(snapshot.type) }}
+                </el-tag>
+                <span>{{ formatTimestamp(snapshot.timestamp) }}</span>
+              </div>
+            </div>
+          </div>
+        </el-tab-pane>
+
         <!-- 统计信息 -->
         <el-tab-pane label="统计" name="stats">
           <el-descriptions :column="2" border>
@@ -170,15 +201,19 @@
         </el-tab-pane>
       </el-tabs>
     </el-dialog>
+
+    <el-dialog v-model="snapshotPreviewVisible" title="监控截图" width="70%">
+      <img v-if="previewImageUrl" :src="previewImageUrl" class="snapshot-preview-image" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { monitorApi } from '@/api/monitor'
-import type { UserMonitorSummary, UserMonitorDetail } from '@/api/monitor'
+import type { UserMonitorSummary, UserMonitorDetail, MonitorSnapshot } from '@/api/monitor'
 import { useUserStore } from '@/stores/modules/user'
 
 const userStore = useUserStore()
@@ -196,11 +231,21 @@ const userDetail = ref<UserMonitorDetail>({
   sessions: [],
   events: [],
   records: [],
+  snapshots: [],
   totalDuration: 0,
   totalViolations: 0,
   interruptCount: 0,
   sessionCount: 0,
 })
+const snapshotUrls = ref<Record<string, string>>({})
+const snapshotPreviewVisible = ref(false)
+const previewImageUrl = ref('')
+
+const clearSnapshotUrls = () => {
+  Object.values(snapshotUrls.value).forEach((url) => URL.revokeObjectURL(url))
+  snapshotUrls.value = {}
+  previewImageUrl.value = ''
+}
 
 // 获取监控汇总
 const fetchSummary = async () => {
@@ -226,6 +271,11 @@ const viewUserDetail = async (userId: number) => {
     const response = await monitorApi.getUserDetail(examId.value, userId)
     if (response.code === 200) {
       userDetail.value = response.data
+      if (!userDetail.value.snapshots) {
+        userDetail.value.snapshots = []
+      }
+      clearSnapshotUrls()
+      await prepareSnapshotUrls(userDetail.value.snapshots)
       detailDialogVisible.value = true
     } else {
       ElMessage.warning(response.message || '获取用户详情失败')
@@ -234,6 +284,40 @@ const viewUserDetail = async (userId: number) => {
     console.error('[MonitorReview] Fetch detail error:', err)
     ElMessage.error('获取用户详情失败: ' + (err.message || err))
   }
+}
+
+const prepareSnapshotUrls = async (snapshots: MonitorSnapshot[]) => {
+  await Promise.all(
+    snapshots.map(async (snapshot) => {
+      try {
+        const response = await fetch(
+          `/api/admin/monitor/snapshot?path=${encodeURIComponent(snapshot.path)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${userStore.token}`,
+            },
+          },
+        )
+
+        if (!response.ok) return
+        const blob = await response.blob()
+        snapshotUrls.value[snapshot.path] = URL.createObjectURL(blob)
+      } catch (err) {
+        console.warn('[MonitorReview] Snapshot load failed:', err)
+      }
+    }),
+  )
+}
+
+const previewSnapshot = (path: string) => {
+  const url = snapshotUrls.value[path]
+  if (!url) return
+  previewImageUrl.value = url
+  snapshotPreviewVisible.value = true
+}
+
+const getSnapshotTypeText = (type: string) => {
+  return type === 'camera' ? '摄像头' : '屏幕'
 }
 
 const downloadFile = async (filePath: string) => {
@@ -293,6 +377,7 @@ const translateEventType = (type: string) => {
     monitor_start: '监控启动',
     monitor_stop: '监控结束',
     monitor_interrupt: '监控中断',
+    monitor_snapshot: '随机截图',
     screen_switch: '切屏',
     window_blur: '窗口失焦',
     permission_revoked: '权限撤销',
@@ -334,6 +419,10 @@ const formatMetadata = (metadata: any) => {
 onMounted(() => {
   fetchSummary()
 })
+
+onUnmounted(() => {
+  clearSnapshotUrls()
+})
 </script>
 
 <style scoped>
@@ -361,5 +450,55 @@ pre {
   padding: 10px;
   border-radius: 4px;
   font-size: 12px;
+}
+
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.snapshot-card {
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.snapshot-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 0;
+  background: #f5f7fa;
+  color: #606266;
+  cursor: pointer;
+  padding: 0;
+}
+
+.snapshot-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.snapshot-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  color: #303133;
+  font-size: 13px;
+}
+
+.snapshot-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  object-fit: contain;
 }
 </style>

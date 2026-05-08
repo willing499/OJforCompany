@@ -3,10 +3,12 @@ package controllers
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -17,6 +19,81 @@ import (
 )
 
 const monitorDataDir = "data/monitor"
+
+type monitorSnapshotItem struct {
+	Path      string `json:"path"`
+	Type      string `json:"type"`
+	Timestamp int64  `json:"timestamp"`
+	Size      int64  `json:"size"`
+	URL       string `json:"url"`
+}
+
+func validateMonitorPath(filePath string) (string, error) {
+	absPath, err := filepath.Abs(filePath)
+	if err != nil {
+		return "", fmt.Errorf("非法路径")
+	}
+
+	cwd, _ := os.Getwd()
+	monitorAbsDir := filepath.Join(cwd, monitorDataDir)
+	rel, err := filepath.Rel(monitorAbsDir, absPath)
+	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("无权访问此文件")
+	}
+
+	return absPath, nil
+}
+
+func listMonitorSnapshots(examID string, userID string) []monitorSnapshotItem {
+	snapshotDir := filepath.Join(monitorDataDir, examID, userID, "snapshots")
+	entries, err := os.ReadDir(snapshotDir)
+	if err != nil {
+		return []monitorSnapshotItem{}
+	}
+
+	snapshots := make([]monitorSnapshotItem, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+
+		name := entry.Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		if ext != ".jpg" && ext != ".jpeg" && ext != ".webp" && ext != ".png" {
+			continue
+		}
+
+		snapshotType := "screen"
+		if strings.HasPrefix(name, "camera_") {
+			snapshotType = "camera"
+		}
+
+		timestamp := info.ModTime().UnixMilli()
+		nameWithoutExt := strings.TrimSuffix(name, filepath.Ext(name))
+		parts := strings.Split(nameWithoutExt, "_")
+		if len(parts) >= 2 {
+			if parsed, err := time.Parse("20060102150405", parts[len(parts)-1]); err == nil {
+				timestamp = parsed.UnixMilli()
+			}
+		}
+
+		path := filepath.Join(snapshotDir, name)
+		snapshots = append(snapshots, monitorSnapshotItem{
+			Path:      path,
+			Type:      snapshotType,
+			Timestamp: timestamp,
+			Size:      info.Size(),
+			URL:       "/api/admin/monitor/snapshot?path=" + path,
+		})
+	}
+
+	return snapshots
+}
 
 // UploadMonitorChunk 视频分片上传（追加模式）
 // POST /api/monitor/upload-chunk
@@ -116,6 +193,99 @@ func UploadMonitorChunk(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "分片上传成功"})
+}
+
+// UploadMonitorSnapshot 随机截图上传
+// POST /api/monitor/upload-snapshot
+func UploadMonitorSnapshot(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	uid := userID.(uint)
+
+	examID := c.PostForm("exam_id")
+	snapshotType := c.PostForm("type") // "screen" or "camera"
+	sessionID := c.PostForm("session_id")
+
+	if examID == "" || snapshotType == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "缺少必要参数"})
+		return
+	}
+	if snapshotType != "screen" && snapshotType != "camera" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "截图类型错误"})
+		return
+	}
+
+	var contest models.Contest
+	if err := config.DB.Where("id = ?", examID).First(&contest).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "考试不存在"})
+		return
+	}
+	if !contest.EnableMonitor {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "该考试未开启监控"})
+		return
+	}
+
+	snapshot, err := c.FormFile("snapshot")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "获取截图失败"})
+		return
+	}
+
+	dir := filepath.Join(monitorDataDir, examID, fmt.Sprintf("%d", uid), "snapshots")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		log.Printf("[Monitor] Failed to create snapshot dir %s: %v", dir, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "创建截图目录失败"})
+		return
+	}
+
+	now := time.Now()
+	filename := fmt.Sprintf("%s_%s.jpg", snapshotType, now.Format("20060102150405"))
+	filePath := filepath.Join(dir, filename)
+
+	src, err := snapshot.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "读取截图失败"})
+		return
+	}
+	defer src.Close()
+
+	dst, err := os.OpenFile(filePath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		log.Printf("[Monitor] Failed to open snapshot %s: %v", filePath, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "保存截图失败"})
+		return
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, src); err != nil {
+		log.Printf("[Monitor] Failed to write snapshot: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "写入截图失败"})
+		return
+	}
+
+	metadata := map[string]interface{}{
+		"type":      snapshotType,
+		"path":      filePath,
+		"timestamp": now.UnixMilli(),
+	}
+	metadataJSON, _ := json.Marshal(metadata)
+	config.DB.Create(&models.ExamMonitorEvent{
+		ExamID:    examID,
+		UserID:    uid,
+		SessionID: sessionID,
+		EventType: "monitor_snapshot",
+		Timestamp: now.UnixMilli(),
+		Metadata:  metadataJSON,
+	})
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"message": "截图上传成功",
+		"data": gin.H{
+			"path":      filePath,
+			"type":      snapshotType,
+			"timestamp": now.UnixMilli(),
+		},
+	})
 }
 
 // LogMonitorEvent 记录监控事件（包括启动、停止、中断、违规等所有事件）
@@ -348,6 +518,10 @@ func GetUserMonitorReview(c *gin.Context) {
 	// 4. 获取视频文件路径
 	var records []models.ExamMonitorRecord
 	config.DB.Where("exam_id = ? AND user_id = ?", examID, userID).Find(&records)
+	snapshots := listMonitorSnapshots(examID, userID)
+	sort.Slice(snapshots, func(i, j int) bool {
+		return snapshots[i].Timestamp > snapshots[j].Timestamp
+	})
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,
@@ -355,6 +529,7 @@ func GetUserMonitorReview(c *gin.Context) {
 			"sessions":        sessions,
 			"events":          events,
 			"records":         records,
+			"snapshots":       snapshots,
 			"totalDuration":   totalDuration,   // 总监控时长（毫秒）
 			"totalViolations": totalViolations, // 总违规次数
 			"interruptCount":  interruptCount,  // 中断次数（刷新/关闭页面）
@@ -415,20 +590,8 @@ func DownloadMonitorFile(c *gin.Context) {
 		return
 	}
 
-	// 安全检查：防止目录遍历漏洞
-	// 确保路径以指定的 monitorDataDir 开头且不包含 ..
-	absPath, err := filepath.Abs(filePath)
+	absPath, err := validateMonitorPath(filePath)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "非法路径"})
-		return
-	}
-
-	cwd, _ := os.Getwd()
-	monitorAbsDir := filepath.Join(cwd, monitorDataDir)
-
-	// 检查 absPath 是否在 monitorAbsDir 下
-	rel, err := filepath.Rel(monitorAbsDir, absPath)
-	if err != nil || strings.HasPrefix(rel, "..") {
 		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权访问此文件"})
 		return
 	}
@@ -443,5 +606,29 @@ func DownloadMonitorFile(c *gin.Context) {
 	fileName := filepath.Base(absPath)
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
 	c.Header("Content-Type", "application/octet-stream")
+	c.File(absPath)
+}
+
+// GetMonitorSnapshot 查看监控截图（管理员用）
+// GET /api/admin/monitor/snapshot?path=xxx
+func GetMonitorSnapshot(c *gin.Context) {
+	filePath := c.Query("path")
+	if filePath == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "缺少文件路径"})
+		return
+	}
+
+	absPath, err := validateMonitorPath(filePath)
+	if err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "无权访问此文件"})
+		return
+	}
+
+	if _, err := os.Stat(absPath); os.IsNotExist(err) {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "文件不存在"})
+		return
+	}
+
+	c.Header("Cache-Control", "private, max-age=300")
 	c.File(absPath)
 }

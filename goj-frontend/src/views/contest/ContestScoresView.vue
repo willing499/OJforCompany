@@ -225,6 +225,7 @@ const userDetail = ref<UserMonitorDetail>({
   sessions: [],
   events: [],
   records: [],
+  snapshots: [],
   totalDuration: 0,
   totalViolations: 0,
   interruptCount: 0,
@@ -297,6 +298,9 @@ const viewUserMonitor = async (userId: number) => {
     const response = await monitorApi.getUserDetail(contestId, userId)
     if (response.code === 200) {
       userDetail.value = response.data
+      if (!userDetail.value.snapshots) {
+        userDetail.value.snapshots = []
+      }
       detailDialogVisible.value = true
     } else {
       ElMessage.warning(response.message || '获取用户详情失败')
@@ -361,6 +365,7 @@ const translateEventType = (type: string) => {
     monitor_start: '监控启动',
     monitor_stop: '监控结束',
     monitor_interrupt: '监控中断',
+    monitor_snapshot: '随机截图',
     screen_switch: '切屏',
     window_blur: '窗口失焦',
     permission_revoked: '权限撤销',

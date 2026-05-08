@@ -36,10 +36,19 @@ export interface MonitorRecord {
   updatedAt: string
 }
 
+export interface MonitorSnapshot {
+  path: string
+  type: 'screen' | 'camera'
+  timestamp: number
+  size: number
+  url: string
+}
+
 export interface UserMonitorDetail {
   sessions: MonitorSession[]
   events: MonitorEvent[]
   records: MonitorRecord[]
+  snapshots: MonitorSnapshot[]
   totalDuration: number
   totalViolations: number
   interruptCount: number

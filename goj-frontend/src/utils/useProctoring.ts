@@ -28,6 +28,12 @@ export function useProctoring(examId: string) {
   
   // 监控开始时间
   let monitorStartTime = 0
+  let snapshotTimer: number | null = null
+  let screenSnapshotVideo: HTMLVideoElement | null = null
+  let cameraSnapshotVideo: HTMLVideoElement | null = null
+
+  const minSnapshotInterval = 30 * 1000
+  const maxSnapshotInterval = 90 * 1000
 
   /**
    * 检查考试是否开启监控
@@ -69,6 +75,85 @@ export function useProctoring(examId: string) {
     } catch (err) {
       console.warn(`[Proctor] Failed to upload ${type} chunk:`, err)
     }
+  }
+
+  /**
+   * 上传随机截图
+   */
+  const uploadSnapshot = async (blob: Blob, type: 'screen' | 'camera') => {
+    try {
+      const formData = new FormData()
+      formData.append('exam_id', examId)
+      formData.append('type', type)
+      formData.append('session_id', sessionId)
+      formData.append('snapshot', blob, `${type}.jpg`)
+
+      await fetch('/api/monitor/upload-snapshot', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${userStore.token}` },
+        body: formData,
+      })
+    } catch (err) {
+      console.warn(`[Proctor] Failed to upload ${type} snapshot:`, err)
+    }
+  }
+
+  const createSnapshotVideo = async (stream: MediaStream): Promise<HTMLVideoElement> => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.srcObject = stream
+    await video.play()
+    return video
+  }
+
+  const captureSnapshot = async (
+    video: HTMLVideoElement | null,
+    type: 'screen' | 'camera',
+  ) => {
+    if (!video || !video.videoWidth || !video.videoHeight) return
+
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/jpeg', 0.78)
+    })
+    if (blob && blob.size > 0) {
+      await uploadSnapshot(blob, type)
+    }
+  }
+
+  const getRandomSnapshotDelay = () => {
+    return Math.floor(
+      minSnapshotInterval + Math.random() * (maxSnapshotInterval - minSnapshotInterval),
+    )
+  }
+
+  const scheduleNextSnapshot = () => {
+    if (!isInitialized.value) return
+
+    snapshotTimer = window.setTimeout(async () => {
+      await Promise.all([
+        captureSnapshot(screenSnapshotVideo, 'screen'),
+        captureSnapshot(cameraSnapshotVideo, 'camera'),
+      ])
+      scheduleNextSnapshot()
+    }, getRandomSnapshotDelay())
+  }
+
+  const stopSnapshotLoop = () => {
+    if (snapshotTimer !== null) {
+      window.clearTimeout(snapshotTimer)
+      snapshotTimer = null
+    }
+    screenSnapshotVideo = null
+    cameraSnapshotVideo = null
   }
 
   /**
@@ -257,24 +342,33 @@ export function useProctoring(examId: string) {
       return false
     }
 
-    // 3. 启动录制
+    // 3. 生成会话ID
+    sessionId = `${examId}_${userStore.user?.id}_${Date.now()}`
+
+    // 4. 启动录制
     console.log('[Proctor] Starting recorders...')
     screenRecorder = startRecorder(screenStream, 'screen')
     cameraRecorder = startRecorder(cameraStream, 'camera')
 
-    // 4. 生成会话ID并记录监控开始
-    sessionId = `${examId}_${userStore.user?.id}_${Date.now()}`
+    // 5. 记录监控开始
     monitorStartTime = Date.now()
     await logEvent('monitor_start', {
       session_id: sessionId,
       start_time: monitorStartTime,
     })
+
+    try {
+      screenSnapshotVideo = await createSnapshotVideo(screenStream)
+      cameraSnapshotVideo = await createSnapshotVideo(cameraStream)
+    } catch (err) {
+      console.warn('[Proctor] Snapshot preview initialization failed:', err)
+    }
     
-    // 5. 绑定防作弊监听
+    // 6. 绑定防作弊监听
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleWindowBlur)
     
-    // 6. 监听页面卸载（记录中断）
+    // 7. 监听页面卸载（记录中断）
     const handleBeforeUnload = () => {
       // 使用 sendBeacon 确保请求在页面卸载时仍能发送
       const eventData = {
@@ -296,6 +390,7 @@ export function useProctoring(examId: string) {
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     isInitialized.value = true
+    scheduleNextSnapshot()
     console.log('[Proctor] Monitoring initialized successfully, session:', sessionId)
     return true
   }
@@ -326,6 +421,7 @@ export function useProctoring(examId: string) {
     // 移除事件监听
     document.removeEventListener('visibilitychange', handleVisibilityChange)
     window.removeEventListener('blur', handleWindowBlur)
+    stopSnapshotLoop()
 
     // 通知后端录制完成
     try {

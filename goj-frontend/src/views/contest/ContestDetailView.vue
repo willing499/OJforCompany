@@ -138,8 +138,8 @@
 
         <!-- 摄像头自查预览 -->
         <div class="camera-test-section">
-          <h4><i class="fas fa-eye"></i> 摄像头自查（可选）</h4>
-          <p class="camera-hint">进入考试后会正式请求权限，您可以在此预先测试摄像头是否正常</p>
+          <h4><i class="fas fa-eye"></i> 摄像头自查</h4>
+          <p class="camera-hint">进入考试前必须完成摄像头检测。未授权摄像头或未检测到摄像头设备时，无法进入考试。</p>
           <div class="camera-preview-box" :class="{ 'camera-active': cameraTestReady }">
             <video ref="cameraTestRef" autoplay playsinline muted class="camera-test-video"></video>
             <div v-if="cameraTestLoading" class="camera-loading">
@@ -173,7 +173,12 @@
       <template #footer>
         <div class="monitor-dialog-footer">
           <el-button @click="cancelMonitorConfirm">取消</el-button>
-          <el-button type="primary" @click="confirmMonitorAndEnter" :loading="entering">
+          <el-button
+            type="primary"
+            @click="confirmMonitorAndEnter"
+            :loading="entering"
+            :disabled="!canConfirmMonitor"
+          >
             <i class="fas fa-check"></i> 我已知晓，进入考试
           </el-button>
         </div>
@@ -261,6 +266,10 @@ const renderedDescription = computed(() => {
     console.error('Markdown渲染错误:', error)
     return '渲染错误'
   }
+})
+
+const canConfirmMonitor = computed(() => {
+  return cameraTestReady.value && !cameraTestLoading.value
 })
 
 const canAccessProblem = computed(() => {
@@ -514,6 +523,11 @@ const cancelMonitorConfirm = () => {
  */
 const confirmMonitorAndEnter = async () => {
   console.log('[ContestDetail] User confirmed monitor, pendingAction:', pendingAction)
+  if (!canConfirmMonitor.value) {
+    ElMessage.error('请先完成摄像头检测并授权摄像头访问')
+    return
+  }
+
   stopCameraTest()
   showMonitorDialog.value = false
 

@@ -21,7 +21,8 @@ func main() {
 	if err := config.InitDB(); err != nil {
 		log.Fatalf("[ERROR] 数据库初始化失败: %v\n", err)
 	}
-	fmt.Println("[✓] 数据库连接成功\n")
+	fmt.Println("[✓] 数据库连接成功")
+	fmt.Println()
 
 	command := os.Args[1]
 
@@ -48,7 +49,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println(`
+	fmt.Print(`
 开发工具脚本 - 批量设置题目样例数量
 
 用法:
